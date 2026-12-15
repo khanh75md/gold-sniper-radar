@@ -1,13 +1,6 @@
-const express = require('express');
-const cors = require('cors');
-
-const app = express();
 const API_SECRET_KEY = process.env.API_SECRET_KEY || 'XM_GOLD_SNIPER_2026';
 
 let memoryCache = null;
-
-app.use(cors());
-app.use(express.json({ limit: '5mb' }));
 
 const defaultState = {
     status: 'WAITING_DATA',
@@ -251,3 +244,10 @@ function analyzeMarket(data) {
             tp1,
             tp2,
             atr: Number(m15Atr.toFixed(digits)),
+            m15Rsi: Number(m15Rsi.toFixed(1))
+        },
+        score
+    };
+}
+
+module.exports = function handler(req, res) {
