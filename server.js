@@ -270,8 +270,8 @@ app.post('/api/mt5-data', async (req, res) => {
             return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
         }
         const analyzed = analyzeMarket(req.body);
-        const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
-        const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+        const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+        const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
         if (redisUrl && redisToken) {
             await fetch(redisUrl + '/set/gold_radar_state', {
                 method: 'POST',
@@ -287,8 +287,8 @@ app.post('/api/mt5-data', async (req, res) => {
 
 app.get('/api/status', async (req, res) => {
     try {
-        const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
-        const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+        const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+        const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
         if (redisUrl && redisToken) {
             const r = await fetch(redisUrl + '/get/gold_radar_state', {
                 headers: { Authorization: 'Bearer ' + redisToken }
