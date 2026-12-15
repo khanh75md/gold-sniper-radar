@@ -5,6 +5,7 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_SECRET_KEY = process.env.API_SECRET_KEY || 'XM_GOLD_SNIPER_2026';
+const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || ('https://' + 'https://discord.com');
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
@@ -290,15 +291,59 @@ app.post('/api/mt5-data', async (req, res) => {
         const analyzed = analyzeMarket(req.body);
         const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
         const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+        
         if (redisUrl && redisToken) {
+            let prevSignal = 'LOCKED';
+            let prevEntry = 0;
+            try {
+                const prevRes = await fetch(redisUrl, {
+                    method: 'POST',
+                    headers: { Authorization: 'Bearer ' + redisToken, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(['GET', 'gold_radar_state'])
+                });
+                const prevJson = await prevRes.json();
+                if (prevJson && prevJson.result) {
+                    const oldData = JSON.parse(prevJson.result);
+                    prevSignal = oldData.aiSniper ? oldData.aiSniper.signal : 'LOCKED';
+                    prevEntry = oldData.aiSniper ? oldData.aiSniper.entry : 0;
+                }
+            } catch (e) {}
+
             await fetch(redisUrl, {
                 method: 'POST',
-                headers: {
-                    Authorization: 'Bearer ' + redisToken,
-                    'Content-Type': 'application/json'
-                },
+                headers: { Authorization: 'Bearer ' + redisToken, 'Content-Type': 'application/json' },
                 body: JSON.stringify(['SET', 'gold_radar_state', JSON.stringify(analyzed)])
             });
+
+            const sig = analyzed.aiSniper.signal;
+            const isNewSignal = (sig === 'BUY' || sig === 'SELL') && (sig !== prevSignal || Math.abs(analyzed.aiSniper.entry - prevEntry) > 0.5);
+
+            if (isNewSignal && DISCORD_WEBHOOK_URL) {
+                const isBuy = sig === 'BUY';
+                const discordPayload = {
+                    username: 'RadarAstro x AI Sniper V4.0',
+                    embeds: [{
+                        title: (isBuy ? '🚀 TÍN HIỆU BUY VÀNG (' : '🔻 TÍN HIỆU SELL VÀNG (') + analyzed.symbol + ')',
+                        description: analyzed.aiSniper.reason,
+                        color: isBuy ? 1096065 : 15679556,
+                        fields: [
+                            { name: '📍 ENTRY', value: '**' + analyzed.aiSniper.entry + '**', inline: true },
+                            { name: '🛑 STOP LOSS', value: '**' + analyzed.aiSniper.sl + '**', inline: true },
+                            { name: '📊 SCORE', value: '**' + analyzed.score + '%**', inline: true },
+                            { name: '🎯 TP 1 (1.5R)', value: '**' + analyzed.aiSniper.tp1 + '**', inline: true },
+                            { name: '🎯 TP 2 (2.5R)', value: '**' + analyzed.aiSniper.tp2 + '**', inline: true },
+                            { name: '⚡ SPREAD / ATR', value: analyzed.spreadPoints + ' pts / ' + analyzed.aiSniper.atr, inline: true }
+                        ],
+                        footer: { text: 'XM Live • ' + analyzed.lastUpdate + ' (Giờ VN)' }
+                    }]
+                };
+
+                await fetch(DISCORD_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(discordPayload)
+                });
+            }
         }
         res.json({ success: true, signal: analyzed.aiSniper.signal });
     } catch (err) {
@@ -306,64 +351,22 @@ app.post('/api/mt5-data', async (req, res) => {
     }
 });
 
-
-app.post('/api/mt5-data', async (req, res) => {
+app.get('/api/test-discord', async (req, res) => {
     try {
-        const clientKey = req.headers['x-api-key'];
-        if (clientKey !== API_SECRET_KEY) {
-            return res.status(401).json({ error: 'Sai API Key bảo mật!' });
-        }
-        if (!req.body || !req.body.m15 || !req.body.h1 || !req.body.h4) {
-            return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
-        }
-        const analyzed = analyzeMarket(req.body);
-        const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-        const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-        if (redisUrl && redisToken) {
-            await fetch(redisUrl, {
-                method: 'POST',
-                headers: {
-                    Authorization: 'Bearer ' + redisToken,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(['SET', 'gold_radar_state', JSON.stringify(analyzed)])
-            });
-        }
-        res.json({ success: true, signal: analyzed.aiSniper.signal });
+        await fetch(DISCORD_WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: 'RadarAstro x AI Sniper V4.0',
+                embeds: [{
+                    title: '✅ KẾT NỐI DISCORD THÀNH CÔNG!',
+                    description: 'Hệ thống RadarAstro x AI Sniper V4.0 đã sẵn sàng bắn tín hiệu Vàng (XM) về điện thoại của bạn.',
+                    color: 1096065
+                }]
+            })
+        });
+        res.json({ success: true, message: 'Đã gửi tin nhắn thử nghiệm sang Discord!' });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: err.message, stack: err.stack });
+        res.status(500).json({ error: err.message });
     }
 });
-
-app.get('/api/status', async (req, res) => {
-    try {
-        const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-        const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-        if (redisUrl && redisToken) {
-            const r = await fetch(redisUrl, {
-                method: 'POST',
-                headers: {
-                    Authorization: 'Bearer ' + redisToken,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(['GET', 'gold_radar_state'])
-            });
-            const json = await r.json();
-            if (json && json.result) {
-                return res.json(JSON.parse(json.result));
-            }
-        }
-    } catch (e) {}
-    res.json(defaultState);
-});
-
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-if (require.main === module) {
-    app.listen(PORT, () => console.log('Running on port ' + PORT));
-}
-
-module.exports = app;
