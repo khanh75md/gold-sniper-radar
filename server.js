@@ -248,3 +248,47 @@ function analyzeMarket(data) {
         },
         aiSniper: {
             signal: sniperSignal,
+                    aiSniper: {
+            signal: sniperSignal,
+            reason: sniperReason,
+            entry,
+            sl,
+            tp1,
+            tp2,
+            atr: Number(m15Atr.toFixed(digits)),
+            m15Rsi: Number(m15Rsi.toFixed(1))
+        },
+        score
+    };
+}
+
+app.post('/api/mt5-data', (req, res) => {
+    try {
+        const clientKey = req.headers['x-api-key'];
+        if (clientKey !== API_SECRET_KEY) {
+            return res.status(401).json({ error: 'Sai API Key bảo mật!' });
+        }
+        if (!req.body || !req.body.m15 || !req.body.h1 || !req.body.h4) {
+            return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
+        }
+        memoryCache = analyzeMarket(req.body);
+        res.json({ success: true, signal: memoryCache.aiSniper.signal });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/status', (req, res) => {
+    res.json(memoryCache || defaultState);
+});
+
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+if (require.main === module) {
+    app.listen(PORT, () => console.log(`Running on port ${PORT}`));
+}
+
+module.exports = app;
+
