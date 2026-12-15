@@ -5,6 +5,7 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_SECRET_KEY = process.env.API_SECRET_KEY || 'XM_GOLD_SNIPER_2026';
+const BLOB_ID = process.env.BLOB_ID || '01a277cc-618e-71c9-b074-a8bd6e654c77';
 
 let memoryCache = null;
 
