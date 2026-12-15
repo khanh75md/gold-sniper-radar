@@ -270,7 +270,8 @@ app.post('/api/mt5-data', async (req, res) => {
             return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
         }
         const analyzed = analyzeMarket(req.body);
-        await fetch('https://jsonblob.com' + BLOB_ID, {
+        const blobUrl = 'https://' + 'https://jsonblob.com' + BLOB_ID;
+        await fetch(blobUrl, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(analyzed)
@@ -283,7 +284,8 @@ app.post('/api/mt5-data', async (req, res) => {
 
 app.get('/api/status', async (req, res) => {
     try {
-        const r = await fetch('https://jsonblob.com' + BLOB_ID);
+        const blobUrl = 'https://' + 'https://jsonblob.com' + BLOB_ID;
+        const r = await fetch(blobUrl);
         if (r.ok) {
             const data = await r.json();
             if (data && data.status) return res.json(data);
@@ -292,12 +294,3 @@ app.get('/api/status', async (req, res) => {
     res.json(defaultState);
 });
 
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-if (require.main === module) {
-    app.listen(PORT, () => console.log('Running on port ' + PORT));
-}
-
-module.exports = app;
