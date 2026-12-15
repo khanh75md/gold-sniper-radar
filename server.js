@@ -392,4 +392,3 @@ app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.ht
 if (require.main === module) app.listen(PORT, () => console.log('Running on port ' + PORT));
 
 module.exports = app;
-
