@@ -270,12 +270,15 @@ app.post('/api/mt5-data', async (req, res) => {
             return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
         }
         const analyzed = analyzeMarket(req.body);
-        const blobUrl = 'https://' + 'https://jsonblob.com' + BLOB_ID;
-        await fetch(blobUrl, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(analyzed)
-        });
+        const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+        const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+        if (redisUrl && redisToken) {
+            await fetch(redisUrl + '/set/gold_radar_state', {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + redisToken },
+                body: JSON.stringify(analyzed)
+            });
+        }
         res.json({ success: true, signal: analyzed.aiSniper.signal });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -284,13 +287,28 @@ app.post('/api/mt5-data', async (req, res) => {
 
 app.get('/api/status', async (req, res) => {
     try {
-        const blobUrl = 'https://' + 'https://jsonblob.com' + BLOB_ID;
-        const r = await fetch(blobUrl);
-        if (r.ok) {
-            const data = await r.json();
-            if (data && data.status) return res.json(data);
+        const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+        const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+        if (redisUrl && redisToken) {
+            const r = await fetch(redisUrl + '/get/gold_radar_state', {
+                headers: { Authorization: 'Bearer ' + redisToken }
+            });
+            const json = await r.json();
+            if (json && json.result) {
+                return res.json(JSON.parse(json.result));
+            }
         }
     } catch (e) {}
     res.json(defaultState);
 });
+
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+if (require.main === module) {
+    app.listen(PORT, () => console.log('Running on port ' + PORT));
+}
+
+module.exports = app;
 
