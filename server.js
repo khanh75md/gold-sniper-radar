@@ -281,7 +281,8 @@ app.post('/api/mt5-data', async (req, res) => {
         }
         res.json({ success: true, signal: analyzed.aiSniper.signal });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        console.error(err);
+        res.status(500).json({ error: err.message, stack: err.stack });
     }
 });
 
