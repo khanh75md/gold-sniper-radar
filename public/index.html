@@ -1,0 +1,168 @@
+```html
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>RadarAstro x AI Sniper V4.0</title>
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --card: #131a2a;
+            --border: #1f293d;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --green: #10b981;
+            --red: #ef4444;
+            --yellow: #f59e0b;
+            --blue: #3b82f6;
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 14px; }
+        .container { max-width: 960px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+        .title { font-size: 18px; font-weight: 800; color: #fff; }
+        .title span { color: var(--yellow); }
+        .live-badge { background: #1e293b; padding: 5px 10px; border-radius: 20px; font-size: 12px; border: 1px solid var(--border); color: var(--green); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+        .card-header { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; }
+        .price-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+        @media (max-width: 600px) { .price-grid { grid-template-columns: repeat(2, 1fr); } }
+        .price-item { background: #0f1523; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid var(--border); }
+        .price-label { font-size: 11px; color: var(--muted); }
+        .price-val { font-size: 19px; font-weight: 700; margin-top: 3px; }
+        .status-banner { padding: 14px; border-radius: 8px; font-weight: 800; font-size: 16px; text-align: center; margin-bottom: 12px; }
+        .bg-buy { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid var(--green); }
+        .bg-sell { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid var(--red); }
+        .bg-wait { background: rgba(245, 158, 11, 0.15); color: var(--yellow); border: 1px solid var(--yellow); }
+        .bg-lock { background: rgba(148, 163, 184, 0.15); color: var(--muted); border: 1px solid var(--muted); }
+        .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #1a2234; font-size: 13px; }
+        .row:last-child { border-bottom: none; }
+        .trade-levels { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+        .level-box { background: #0f1523; padding: 10px; border-radius: 8px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .copy-btn { background: #1e293b; color: #fff; border: 1px solid #334155; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+        .copy-btn:active { background: var(--blue); }
+        .score-bar { height: 8px; background: #1e293b; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+        .score-fill { height: 100%; background: var(--green); transition: width 0.4s; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="title">⚡ RADARASTRO <span>x</span> AI SNIPER V4.0</div>
+        <div class="live-badge" id="updateTime">Đang kết nối MT5...</div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+        <div class="price-grid">
+            <div class="price-item">
+                <div class="price-label">SÀN XM</div>
+                <div class="price-val" id="symbolName" style="color: var(--yellow);">--</div>
+            </div>
+            <div class="price-item">
+                <div class="price-label">BID (BÁN)</div>
+                <div class="price-val" id="bidPrice">--</div>
+            </div>
+            <div class="price-item">
+                <div class="price-label">ASK (MUA)</div>
+                <div class="price-val" id="askPrice">--</div>
+            </div>
+            <div class="price-item">
+                <div class="price-label">SPREAD</div>
+                <div class="price-val" id="spreadVal">--</div>
+            </div>
+        </div>
+        <div>
+            <div style="display:flex; justify-content:space-between; font-size:12px;">
+                <span>Độ tin cậy hợp nhất (Signal Score)</span>
+                <strong id="scoreText">0%</strong>
+            </div>
+            <div class="score-bar"><div class="score-fill" id="scoreFill" style="width: 0%;"></div></div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="card-header">
+                <span>1. RadarAstro (Định hướng)</span>
+                <span>H4 / H1</span>
+            </div>
+            <div id="radarBanner" class="status-banner bg-lock">ĐANG CHỜ DỮ LIỆU</div>
+            <p id="radarNote" style="font-size: 13px; color: var(--muted); line-height: 1.4; margin-top:0;">Vui lòng bật EA trên MT5 XM.</p>
+            <div class="row"><span>Xu hướng H4:</span><strong id="h4Trend">--</strong></div>
+            <div class="row"><span>Xu hướng H1:</span><strong id="h1Trend">--</strong></div>
+            <div class="row"><span>Sức mạnh ADX(14) H1:</span><strong id="h1Adx">--</strong></div>
+            <div class="row"><span>Động lượng RSI(14) H1:</span><strong id="h1Rsi">--</strong></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span>2. AI Sniper V4.0 (Bóp cò)</span>
+                <span>M15 ATR</span>
+            </div>
+            <div id="sniperBanner" class="status-banner bg-lock">CHỜ TÍN HIỆU</div>
+            <p id="sniperReason" style="font-size: 13px; color: var(--muted); line-height: 1.4; margin-top:0;">Đang quét điểm vào lệnh...</p>
+            <div class="row"><span>Biên độ thực tế ATR(14) M15:</span><strong id="m15Atr">--</strong></div>
+
+            <div class="trade-levels">
+                <div class="level-box">
+                    <div><div class="price-label">ENTRY</div><strong id="entryVal">--</strong></div>
+                    <button class="copy-btn" onclick="copyText(this, 'entryVal')">Copy</button>
+                </div>
+                <div class="level-box">
+                    <div><div class="price-label" style="color:var(--red);">STOP LOSS</div><strong id="slVal" style="color:var(--red);">--</strong></div>
+                    <button class="copy-btn" onclick="copyText(this, 'slVal')">Copy</button>
+                </div>
+                <div class="level-box">
+                    <div><div class="price-label" style="color:var(--green);">TP 1 (1.5R)</div><strong id="tp1Val" style="color:var(--green);">--</strong></div>
+                    <button class="copy-btn" onclick="copyText(this, 'tp1Val')">Copy</button>
+                </div>
+                <div class="level-box">
+                    <div><div class="price-label" style="color:var(--green);">TP 2 (2.5R)</div><strong id="tp2Val" style="color:var(--green);">--</strong></div>
+                    <button class="copy-btn" onclick="copyText(this, 'tp2Val')">Copy</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function copyText(btn, id) {
+        const val = document.getElementById(id).innerText;
+        if (val && val !== '--' && val !== '0') {
+            navigator.clipboard.writeText(val);
+            const old = btn.innerText;
+            btn.innerText = 'Đã chép!';
+            setTimeout(() => btn.innerText = old, 1200);
+        }
+    }
+
+    async function fetchStatus() {
+        try {
+            const res = await fetch('/api/status');
+            const data = await res.json();
+            if (data.status === 'WAITING_DATA') return;
+
+            document.getElementById('updateTime').innerText = '● Live: ' + data.lastUpdate;
+            document.getElementById('symbolName').innerText = data.symbol;
+            document.getElementById('bidPrice').innerText = data.bid.toFixed(data.digits);
+            document.getElementById('askPrice').innerText = data.ask.toFixed(data.digits);
+            document.getElementById('spreadVal').innerText = data.spreadPoints + ' pts';
+
+            document.getElementById('scoreText').innerText = data.score + '%';
+            document.getElementById('scoreFill').style.width = data.score + '%';
+
+            const rBanner = document.getElementById('radarBanner');
+            rBanner.className = 'status-banner ' + (data.radarAstro.trend === 'BUY_ONLY' ? 'bg-buy' : data.radarAstro.trend === 'SELL_ONLY' ? 'bg-sell' : 'bg-wait');
+            rBanner.innerText = data.radarAstro.trend === 'BUY_ONLY' ? 'ƯU TIÊN CANH BUY' : data.radarAstro.trend === 'SELL_ONLY' ? 'ƯU TIÊN CANH SELL' : 'ĐỨNG NGOÀI / SIDEWAY';
+            document.getElementById('radarNote').innerText = data.radarAstro.note;
+            document.getElementById('h4Trend').innerText = data.radarAstro.h4Trend;
+            document.getElementById('h1Trend').innerText = data.radarAstro.h1Trend;
+            document.getElementById('h1Adx').innerText = data.radarAstro.adx;
+            document.getElementById('h1Rsi').innerText = data.radarAstro.rsi;
+
+            const sBanner = document.getElementById('sniperBanner');
