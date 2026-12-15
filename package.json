@@ -1,7 +1,11 @@
 {
-  "name": "gold-sniper-vercel",
+  "name": "gold-sniper-radar",
   "version": "1.0.0",
-  "description": "RadarAstro x AI Sniper V4.0 on Vercel",
+  "description": "RadarAstro x AI Sniper V4.0 for XM Gold",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.18.2"
