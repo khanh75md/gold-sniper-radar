@@ -171,6 +171,7 @@
             sBanner.className = 'status-banner ' + (sig === 'BUY' ? 'bg-buy' : sig === 'SELL' ? 'bg-sell' : sig === 'WAIT' ? 'bg-wait' : 'bg-lock');
             sBanner.innerText = sig === 'BUY' ? '🚀 BÓP CÒ: BUY NGAY' : sig === 'SELL' ? '🔻 BÓP CÒ: SELL NGAY' : sig === 'WAIT' ? '⏳ ĐANG RÌNH ĐIỂM VÀO' : '🔒 ĐANG KHÓA TÍN HIỆU';
             document.getElementById('sniperReason').innerText = data.aiSniper.reason;
+            document.getElementById('m5Status').innerText = data.aiSniper.m5Status || 'NEUTRAL';
             document.getElementById('m15Atr').innerText = data.aiSniper.atr;
 
             document.getElementById('entryVal').innerText = data.aiSniper.entry || '--';
