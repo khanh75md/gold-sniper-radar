@@ -5,7 +5,7 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_SECRET_KEY = process.env.API_SECRET_KEY || 'XM_GOLD_SNIPER_2026';
-const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || ('https://' + 'https://discord.com');
+const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || 'https://discord.com';
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
