@@ -5,7 +5,7 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_SECRET_KEY = process.env.API_SECRET_KEY || 'XM_GOLD_SNIPER_2026';
-const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || https://discord.com/api/webhooks/1582298001500799048/kJdle3Y4D4IMpCBOsjr0uCooynkqSBJyVj7mVF3Z-wsNjZT-ge5q-mLCQXDlIvMEuoyZ;
+const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || '';
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
@@ -21,7 +21,7 @@ const defaultState = {
     ask: 0,
     spreadPoints: 0,
     radarAstro: { trend: 'NEUTRAL', note: 'Đang chờ kết nối MT5 XM...', h4Trend: 'NEUTRAL', h1Trend: 'NEUTRAL', adx: 0, rsi: 0 },
-    aiSniper: { signal: 'WAIT', reason: 'Chưa có dữ liệu nến từ MT5', entry: 0, sl: 0, tp1: 0, tp2: 0, atr: 0 },
+    aiSniper: { signal: 'WAIT', reason: 'Chưa có dữ liệu nến từ MT5', m5Status: 'NEUTRAL', entry: 0, sl: 0, tp1: 0, tp2: 0, atr: 0 },
     score: 0
 };
 
@@ -122,7 +122,6 @@ function analyzeMarket(data) {
     const vnHour = Number(now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit' }));
     const isRollover = (vnHour >= 4 && vnHour < 7);
 
-    // --- TẦNG 1: RADARASTRO (HẠ NGƯỠNG ADX XUỐNG 18) ---
     const h4Closes = h4.map(c => c.close);
     const h4Ema20 = calculateEMA(h4Closes, 20).pop();
     const h4Ema50 = calculateEMA(h4Closes, 50).pop();
@@ -162,7 +161,6 @@ function analyzeMarket(data) {
         radarNote = 'Sóng H1 Giảm rõ (ADX >= 21). Ưu tiên canh SELL theo H1.';
     }
 
-    // --- TẦNG 2: AI SNIPER V4.0 (KẾT HỢP M15 + M5 BÓP CÒ SỚM) ---
     const m15Closes = m15.map(c => c.close);
     const m15Ema20 = calculateEMA(m15Closes, 20).pop();
     const m15Ema50 = calculateEMA(m15Closes, 50).pop();
@@ -170,7 +168,6 @@ function analyzeMarket(data) {
     const m15Rsi = calculateRSI(m15Closes, 14);
     const m15Last = m15Closes[m15Closes.length - 1];
 
-    // Phân tích khung M5 để bóp cò chính xác
     const hasM5 = Array.isArray(m5) && m5.length > 50;
     const m5Closes = hasM5 ? m5.map(c => c.close) : m15Closes;
     const m5Ema20 = calculateEMA(m5Closes, 20).pop();
@@ -201,7 +198,6 @@ function analyzeMarket(data) {
             sniperSignal = 'WAIT';
             sniperReason = 'RSI H1 quá mua (' + h1Rsi.toFixed(1) + '). Chờ nhịp hạ nhiệt.';
         } else {
-            // M15 giữ cấu trúc tăng + M5 hồi chạm EMA20/50 và đóng nến xanh vượt đỉnh nến trước
             const m15Aligned = m15Last > m15Ema50;
             const m5Pullback = c5Closed.low <= m5Ema20 * 1.0005 && c5Closed.close > m5Ema50;
             const m5Trigger = c5Closed.close > c5Closed.open && c5Closed.close > c5Prev.high;
@@ -330,78 +326,3 @@ app.post('/api/mt5-data', async (req, res) => {
                             { name: '📍 ENTRY', value: '**' + analyzed.aiSniper.entry + '**', inline: true },
                             { name: '🛑 STOP LOSS', value: '**' + analyzed.aiSniper.sl + '**', inline: true },
                             { name: '📊 SCORE', value: '**' + analyzed.score + '%**', inline: true },
-                            { name: '🎯 TP 1 (1.5R)', value: '**' + analyzed.aiSniper.tp1 + '**', inline: true },
-                            { name: '🎯 TP 2 (2.5R)', value: '**' + analyzed.aiSniper.tp2 + '**', inline: true },
-                            { name: '⚡ SPREAD / ATR', value: analyzed.spreadPoints + ' pts / ' + analyzed.aiSniper.atr, inline: true }
-                        ],
-                        footer: { text: 'XM Live • ' + analyzed.lastUpdate + ' (Giờ VN)' }
-                    }]
-                };
-
-                await fetch(DISCORD_WEBHOOK_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(discordPayload)
-                });
-            }
-        }
-        res.json({ success: true, signal: analyzed.aiSniper.signal });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.get('/api/test-discord', async (req, res) => {
-    try {
-        if (!DISCORD_WEBHOOK_URL || !DISCORD_WEBHOOK_URL.includes('/api/webhooks/')) {
-            return res.status(400).json({ error: 'Chưa dán đúng link Webhook Discord vào dòng 8 của server.js' });
-        }
-        const r = await fetch(DISCORD_WEBHOOK_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                username: 'RadarAstro x AI Sniper V4.0',
-                embeds: [{
-                    title: '✅ KẾT NỐI DISCORD THÀNH CÔNG!',
-                    description: 'Hệ thống RadarAstro x AI Sniper V4.0 đã sẵn sàng bắn tín hiệu Vàng (XM) về điện thoại của bạn.',
-                    color: 1096065
-                }]
-            })
-        });
-        res.json({ success: r.ok, status: r.status });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.get('/api/status', async (req, res) => {
-    try {
-        const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-        const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-        if (redisUrl && redisToken) {
-            const r = await fetch(redisUrl, {
-                method: 'POST',
-                headers: {
-                    Authorization: 'Bearer ' + redisToken,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(['GET', 'gold_radar_state'])
-            });
-            const json = await r.json();
-            if (json && json.result) {
-                return res.json(JSON.parse(json.result));
-            }
-        }
-    } catch (e) {}
-    res.json(defaultState);
-});
-
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-if (require.main === module) {
-    app.listen(PORT, () => console.log('Running on port ' + PORT));
-}
-
-module.exports = app;
