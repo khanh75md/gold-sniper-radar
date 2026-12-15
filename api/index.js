@@ -4,9 +4,7 @@ const cors = require('cors');
 const app = express();
 const API_SECRET_KEY = process.env.API_SECRET_KEY || 'XM_GOLD_SNIPER_2026';
 
-// Kho lưu trữ tạm tự động khởi tạo để giữ dữ liệu trên Vercel Serverless
 let memoryCache = null;
-let blobIdCache = process.env.BLOB_ID || null;
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
@@ -25,7 +23,6 @@ const defaultState = {
     score: 0
 };
 
-// ================= CÁC HÀM TÍNH CHỈ BÁO KỸ THUẬT =================
 function calculateEMA(closes, period) {
     if (!closes || closes.length < period) return [];
     const k = 2 / (period + 1);
@@ -114,7 +111,6 @@ function calculateADX(candles, period = 14) {
     return adx;
 }
 
-// ================= BỘ NÃO HỢP NHẤT RADARASTRO + AI SNIPER =================
 function analyzeMarket(data) {
     const { symbol, bid, ask, digits, h4, h1, m15 } = data;
     const point = Math.pow(10, -digits);
@@ -125,7 +121,6 @@ function analyzeMarket(data) {
     const vnHour = Number(now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit' }));
     const isRollover = (vnHour >= 4 && vnHour < 7);
 
-    // --- TẦNG 1: RADARASTRO ---
     const h4Closes = h4.map(c => c.close);
     const h4Ema20 = calculateEMA(h4Closes, 20).pop();
     const h4Ema50 = calculateEMA(h4Closes, 50).pop();
@@ -165,7 +160,6 @@ function analyzeMarket(data) {
         radarNote = 'Sóng H1 Giảm mạnh (ADX > 25). Ưu tiên canh SELL.';
     }
 
-    // --- TẦNG 2: AI SNIPER V4.0 ---
     const m15Closes = m15.map(c => c.close);
     const m15Ema20 = calculateEMA(m15Closes, 20).pop();
     const m15Ema50 = calculateEMA(m15Closes, 50).pop();
@@ -244,7 +238,7 @@ function analyzeMarket(data) {
         radarAstro: {
             trend: radarTrend,
             note: radarNote,
-                        h4Trend,
+            h4Trend,
             h1Trend,
             adx: Number(h1Adx.toFixed(1)),
             rsi: Number(h1Rsi.toFixed(1))
@@ -257,60 +251,3 @@ function analyzeMarket(data) {
             tp1,
             tp2,
             atr: Number(m15Atr.toFixed(digits)),
-            m15Rsi: Number(m15Rsi.toFixed(1))
-        },
-        score
-    };
-}
-
-async function saveState(state) {
-    memoryCache = state;
-    if (blobIdCache) {
-        try {
-            await fetch('https://jsonblob.com' + blobIdCache, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(state)
-            });
-        } catch (e) {}
-    }
-}
-
-async function loadState() {
-    if (memoryCache) return memoryCache;
-    if (blobIdCache) {
-        try {
-            const res = await fetch('https://jsonblob.com' + blobIdCache);
-            if (res.ok) {
-                memoryCache = await res.json();
-                return memoryCache;
-            }
-        } catch (e) {}
-    }
-    return defaultState;
-}
-
-app.post('/api/mt5-data', async (req, res) => {
-    try {
-        const clientKey = req.headers['x-api-key'];
-        if (clientKey !== API_SECRET_KEY) {
-            return res.status(401).json({ error: 'Sai API Key bảo mật!' });
-        }
-        if (!req.body || !req.body.m15 || !req.body.h1 || !req.body.h4) {
-            return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
-        }
-        const analyzed = analyzeMarket(req.body);
-        await saveState(analyzed);
-        res.json({ success: true, signal: analyzed.aiSniper.signal });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.get('/api/status', async (req, res) => {
-    const state = await loadState();
-    res.json(state);
-});
-
-module.exports = app;
-
