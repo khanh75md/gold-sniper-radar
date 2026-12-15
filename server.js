@@ -113,7 +113,6 @@ function calculateADX(candles, period = 14) {
     }
     return adx;
 }
-
 function analyzeMarket(data) {
     const { symbol, bid, ask, digits, h4, h1, m15 } = data;
     const point = Math.pow(10, -digits);
@@ -148,7 +147,7 @@ function analyzeMarket(data) {
 
     if (h1Adx < 20) {
         radarTrend = 'SIDEWAY';
-        radarNote = `ADX H1 thấp (${h1Adx.toFixed(1)} < 20) - Sóng yếu, dễ quét 2 đầu.`;
+        radarNote = 'ADX H1 thấp (' + h1Adx.toFixed(1) + ' < 20) - Sóng yếu, dễ quét 2 đầu.';
     } else if (h4Trend === 'BULLISH' && h1Trend === 'BULLISH') {
         radarTrend = 'BUY_ONLY';
         radarNote = 'H4 & H1 đồng thuận Tăng mạnh. Chỉ canh lệnh BUY.';
@@ -183,11 +182,11 @@ function analyzeMarket(data) {
 
     if (isRollover || spreadPoints > 45) {
         sniperSignal = 'BLOCKED';
-        sniperReason = `Cảnh báo Spread cao (${spreadPoints} pts) hoặc giờ giao phiên. Tạm ngưng bóp cò.`;
+        sniperReason = 'Cảnh báo Spread cao (' + spreadPoints + ' pts) hoặc giờ giao phiên. Tạm ngưng bóp cò.';
     } else if (radarTrend === 'BUY_ONLY') {
         if (h1Rsi > 75) {
             sniperSignal = 'WAIT';
-            sniperReason = `RSI H1 quá mua (${h1Rsi.toFixed(1)}). Chờ nhịp điều chỉnh.`;
+            sniperReason = 'RSI H1 quá mua (' + h1Rsi.toFixed(1) + '). Chờ nhịp điều chỉnh.';
         } else {
             const touchedZone = cClosed.low <= m15Ema20 * 1.0005 && cClosed.close > m15Ema50;
             const bullishCandle = cClosed.close > cClosed.open && cClosed.close > cPrev.high;
@@ -201,13 +200,13 @@ function analyzeMarket(data) {
                 tp2 = Number((entry + slDist * 2.5).toFixed(digits));
                 score = Math.min(100, score + 25);
             } else {
-                sniperReason = `Đã bật đèn xanh BUY. Chờ nến M15 hồi về vùng ${m15Ema50.toFixed(digits)} - ${m15Ema20.toFixed(digits)} và đóng xanh.`;
+                sniperReason = 'Đã bật đèn xanh BUY. Chờ nến M15 hồi về vùng ' + m15Ema50.toFixed(digits) + ' - ' + m15Ema20.toFixed(digits) + ' và đóng xanh.';
             }
         }
     } else if (radarTrend === 'SELL_ONLY') {
         if (h1Rsi < 25) {
             sniperSignal = 'WAIT';
-            sniperReason = `RSI H1 quá bán (${h1Rsi.toFixed(1)}). Chờ nhịp hồi kỹ thuật.`;
+            sniperReason = 'RSI H1 quá bán (' + h1Rsi.toFixed(1) + '). Chờ nhịp hồi kỹ thuật.';
         } else {
             const touchedZone = cClosed.high >= m15Ema20 * 0.9995 && cClosed.close < m15Ema50;
             const bearishCandle = cClosed.close < cClosed.open && cClosed.close < cPrev.low;
@@ -221,7 +220,7 @@ function analyzeMarket(data) {
                 tp2 = Number((entry - slDist * 2.5).toFixed(digits));
                 score = Math.min(100, score + 25);
             } else {
-                sniperReason = `Đã bật đèn xanh SELL. Chờ nến M15 hồi lên vùng ${m15Ema20.toFixed(digits)} - ${m15Ema50.toFixed(digits)} và đóng đỏ.`;
+                sniperReason = 'Đã bật đèn xanh SELL. Chờ nến M15 hồi lên vùng ' + m15Ema20.toFixed(digits) + ' - ' + m15Ema50.toFixed(digits) + ' và đóng đỏ.';
             }
         }
     } else {
@@ -248,3 +247,44 @@ function analyzeMarket(data) {
         },
         aiSniper: {
             signal: sniperSignal,
+            reason: sniperReason,
+            entry,
+            sl,
+            tp1,
+            tp2,
+            atr: Number(m15Atr.toFixed(digits)),
+            m15Rsi: Number(m15Rsi.toFixed(1))
+        },
+        score
+    };
+}
+
+app.post('/api/mt5-data', (req, res) => {
+    try {
+        const clientKey = req.headers['x-api-key'];
+        if (clientKey !== API_SECRET_KEY) {
+            return res.status(401).json({ error: 'Sai API Key bảo mật!' });
+        }
+        if (!req.body || !req.body.m15 || !req.body.h1 || !req.body.h4) {
+            return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
+        }
+        memoryCache = analyzeMarket(req.body);
+        res.json({ success: true, signal: memoryCache.aiSniper.signal });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/status', (req, res) => {
+    res.json(memoryCache || defaultState);
+});
+
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+if (require.main === module) {
+    app.listen(PORT, () => console.log('Running on port ' + PORT));
+}
+
+module.exports = app;
