@@ -260,7 +260,7 @@ function analyzeMarket(data) {
     };
 }
 
-app.post('/api/mt5-data', (req, res) => {
+app.post('/api/mt5-data', async (req, res) => {
     try {
         const clientKey = req.headers['x-api-key'];
         if (clientKey !== API_SECRET_KEY) {
@@ -269,15 +269,27 @@ app.post('/api/mt5-data', (req, res) => {
         if (!req.body || !req.body.m15 || !req.body.h1 || !req.body.h4) {
             return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
         }
-        memoryCache = analyzeMarket(req.body);
-        res.json({ success: true, signal: memoryCache.aiSniper.signal });
+        const analyzed = analyzeMarket(req.body);
+        await fetch('https://jsonblob.com' + BLOB_ID, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(analyzed)
+        });
+        res.json({ success: true, signal: analyzed.aiSniper.signal });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });
 
-app.get('/api/status', (req, res) => {
-    res.json(memoryCache || defaultState);
+app.get('/api/status', async (req, res) => {
+    try {
+        const r = await fetch('https://jsonblob.com' + BLOB_ID);
+        if (r.ok) {
+            const data = await r.json();
+            if (data && data.status) return res.json(data);
+        }
+    } catch (e) {}
+    res.json(defaultState);
 });
 
 app.get('*', (req, res) => {
