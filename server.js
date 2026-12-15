@@ -5,7 +5,7 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_SECRET_KEY = process.env.API_SECRET_KEY || 'XM_GOLD_SNIPER_2026';
-const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || 'https://discord.com';
+const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || https://discord.com/api/webhooks/1582298001500799048/kJdle3Y4D4IMpCBOsjr0uCooynkqSBJyVj7mVF3Z-wsNjZT-ge5q-mLCQXDlIvMEuoyZ;
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
@@ -318,7 +318,7 @@ app.post('/api/mt5-data', async (req, res) => {
             const sig = analyzed.aiSniper.signal;
             const isNewSignal = (sig === 'BUY' || sig === 'SELL') && (sig !== prevSignal || Math.abs(analyzed.aiSniper.entry - prevEntry) > 0.5);
 
-            if (isNewSignal && DISCORD_WEBHOOK_URL) {
+            if (isNewSignal && DISCORD_WEBHOOK_URL && DISCORD_WEBHOOK_URL.includes('/api/webhooks/')) {
                 const isBuy = sig === 'BUY';
                 const discordPayload = {
                     username: 'RadarAstro x AI Sniper V4.0',
@@ -353,7 +353,10 @@ app.post('/api/mt5-data', async (req, res) => {
 
 app.get('/api/test-discord', async (req, res) => {
     try {
-        await fetch(DISCORD_WEBHOOK_URL, {
+        if (!DISCORD_WEBHOOK_URL || !DISCORD_WEBHOOK_URL.includes('/api/webhooks/')) {
+            return res.status(400).json({ error: 'Chưa dán đúng link Webhook Discord vào dòng 8 của server.js' });
+        }
+        const r = await fetch(DISCORD_WEBHOOK_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -365,8 +368,40 @@ app.get('/api/test-discord', async (req, res) => {
                 }]
             })
         });
-        res.json({ success: true, message: 'Đã gửi tin nhắn thử nghiệm sang Discord!' });
+        res.json({ success: r.ok, status: r.status });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });
+
+app.get('/api/status', async (req, res) => {
+    try {
+        const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+        const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+        if (redisUrl && redisToken) {
+            const r = await fetch(redisUrl, {
+                method: 'POST',
+                headers: {
+                    Authorization: 'Bearer ' + redisToken,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(['GET', 'gold_radar_state'])
+            });
+            const json = await r.json();
+            if (json && json.result) {
+                return res.json(JSON.parse(json.result));
+            }
+        }
+    } catch (e) {}
+    res.json(defaultState);
+});
+
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+if (require.main === module) {
+    app.listen(PORT, () => console.log('Running on port ' + PORT));
+}
+
+module.exports = app;
