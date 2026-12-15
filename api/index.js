@@ -244,3 +244,73 @@ function analyzeMarket(data) {
         radarAstro: {
             trend: radarTrend,
             note: radarNote,
+                        h4Trend,
+            h1Trend,
+            adx: Number(h1Adx.toFixed(1)),
+            rsi: Number(h1Rsi.toFixed(1))
+        },
+        aiSniper: {
+            signal: sniperSignal,
+            reason: sniperReason,
+            entry,
+            sl,
+            tp1,
+            tp2,
+            atr: Number(m15Atr.toFixed(digits)),
+            m15Rsi: Number(m15Rsi.toFixed(1))
+        },
+        score
+    };
+}
+
+async function saveState(state) {
+    memoryCache = state;
+    if (blobIdCache) {
+        try {
+            await fetch('https://jsonblob.com' + blobIdCache, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(state)
+            });
+        } catch (e) {}
+    }
+}
+
+async function loadState() {
+    if (memoryCache) return memoryCache;
+    if (blobIdCache) {
+        try {
+            const res = await fetch('https://jsonblob.com' + blobIdCache);
+            if (res.ok) {
+                memoryCache = await res.json();
+                return memoryCache;
+            }
+        } catch (e) {}
+    }
+    return defaultState;
+}
+
+app.post('/api/mt5-data', async (req, res) => {
+    try {
+        const clientKey = req.headers['x-api-key'];
+        if (clientKey !== API_SECRET_KEY) {
+            return res.status(401).json({ error: 'Sai API Key bảo mật!' });
+        }
+        if (!req.body || !req.body.m15 || !req.body.h1 || !req.body.h4) {
+            return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
+        }
+        const analyzed = analyzeMarket(req.body);
+        await saveState(analyzed);
+        res.json({ success: true, signal: analyzed.aiSniper.signal });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/status', async (req, res) => {
+    const state = await loadState();
+    res.json(state);
+});
+
+module.exports = app;
+
