@@ -163,3 +163,25 @@
             document.getElementById('h1Trend').innerText = data.radarAstro.h1Trend;
             document.getElementById('h1Adx').innerText = data.radarAstro.adx;
             document.getElementById('h1Rsi').innerText = data.radarAstro.rsi;
+
+            const sBanner = document.getElementById('sniperBanner');
+            const sig = data.aiSniper.signal;
+            sBanner.className = 'status-banner ' + (sig === 'BUY' ? 'bg-buy' : sig === 'SELL' ? 'bg-sell' : sig === 'WAIT' ? 'bg-wait' : 'bg-lock');
+            sBanner.innerText = sig === 'BUY' ? '🚀 BÓP CÒ: BUY NGAY' : sig === 'SELL' ? '🔻 BÓP CÒ: SELL NGAY' : sig === 'WAIT' ? '⏳ ĐANG RÌNH ĐIỂM VÀO' : '🔒 ĐANG KHÓA TÍN HIỆU';
+            document.getElementById('sniperReason').innerText = data.aiSniper.reason;
+            document.getElementById('m15Atr').innerText = data.aiSniper.atr;
+
+            document.getElementById('entryVal').innerText = data.aiSniper.entry || '--';
+            document.getElementById('slVal').innerText = data.aiSniper.sl || '--';
+            document.getElementById('tp1Val').innerText = data.aiSniper.tp1 || '--';
+            document.getElementById('tp2Val').innerText = data.aiSniper.tp2 || '--';
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    setInterval(fetchStatus, 2000);
+    fetchStatus();
+</script>
+</body>
+</html>
