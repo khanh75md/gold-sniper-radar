@@ -251,3 +251,30 @@ function analyzeMarket(data) {
 }
 
 module.exports = function handler(req, res) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-api-key');
+
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+
+    if (req.method === 'POST') {
+        try {
+            const clientKey = req.headers['x-api-key'];
+            if (clientKey !== API_SECRET_KEY) {
+                return res.status(401).json({ error: 'Sai API Key bảo mật!' });
+            }
+            const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+            if (!body || !body.m15 || !body.h1 || !body.h4) {
+                return res.status(400).json({ error: 'Thiếu dữ liệu nến từ MT5' });
+            }
+            memoryCache = analyzeMarket(body);
+            return res.status(200).json({ success: true, signal: memoryCache.aiSniper.signal });
+        } catch (err) {
+            return res.status(500).json({ error: err.message });
+        }
+    }
+
+    return res.status(200).json(memoryCache || defaultState);
+};
