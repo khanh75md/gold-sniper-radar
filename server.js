@@ -326,3 +326,70 @@ app.post('/api/mt5-data', async (req, res) => {
                             { name: '📍 ENTRY', value: '**' + analyzed.aiSniper.entry + '**', inline: true },
                             { name: '🛑 STOP LOSS', value: '**' + analyzed.aiSniper.sl + '**', inline: true },
                             { name: '📊 SCORE', value: '**' + analyzed.score + '%**', inline: true },
+                                                        { name: '🎯 TP 1 (1.5R)', value: '**' + analyzed.aiSniper.tp1 + '**', inline: true },
+                            { name: '🎯 TP 2 (2.5R)', value: '**' + analyzed.aiSniper.tp2 + '**', inline: true },
+                            { name: '⚡ SPREAD / ATR', value: analyzed.spreadPoints + ' pts / ' + analyzed.aiSniper.atr, inline: true }
+                        ],
+                        footer: { text: 'XM Live • ' + analyzed.lastUpdate + ' (Giờ VN)' }
+                    }]
+                };
+
+                await fetch(DISCORD_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(discordPayload)
+                });
+            }
+        }
+        res.json({ success: true, signal: analyzed.aiSniper.signal });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/test-discord', async (req, res) => {
+    try {
+        if (!DISCORD_WEBHOOK_URL || !DISCORD_WEBHOOK_URL.includes('/api/webhooks/')) {
+            return res.status(400).json({ error: 'Chưa nhận được biến DISCORD_WEBHOOK_URL' });
+        }
+        const r = await fetch(DISCORD_WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: 'RadarAstro x AI Sniper V4.0',
+                embeds: [{
+                    title: '✅ KẾT NỐI DISCORD THÀNH CÔNG!',
+                    description: 'Hệ thống RadarAstro x AI Sniper V4.0 đã sẵn sàng bắn tín hiệu Vàng (XM) về điện thoại của bạn.',
+                    color: 1096065
+                }]
+            })
+        });
+        res.json({ success: r.ok, status: r.status });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/status', async (req, res) => {
+    try {
+        const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+        const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+        if (redisUrl && redisToken) {
+            const r = await fetch(redisUrl, {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + redisToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify(['GET', 'gold_radar_state'])
+            });
+            const json = await r.json();
+            if (json && json.result) return res.json(JSON.parse(json.result));
+        }
+    } catch (e) {}
+    res.json(defaultState);
+});
+
+app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+if (require.main === module) app.listen(PORT, () => console.log('Running on port ' + PORT));
+
+module.exports = app;
+
