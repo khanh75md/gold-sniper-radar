@@ -276,6 +276,7 @@ function analyzeMarket(data) {
             note: radarNote,
             h4Trend: h4Trend + ' (Đỉnh:' + h4SwingHigh.toFixed(0) + ' / Đáy:' + h4SwingLow.toFixed(0) + ')',
             h1Trend,
+            m15Trend,
             adx: Number(h1Adx.toFixed(1)),
             rsi: Number(h1Rsi.toFixed(1))
         },
