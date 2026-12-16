@@ -383,7 +383,7 @@ app.post('/api/mt5-data', async (req, res) => {
 
             const isOppositeSignal = (sig === 'BUY' && prevSignal === 'SELL') || (sig === 'SELL' && prevSignal === 'BUY');
             const isNewM15Candle = (currentCandleSlot > lastCandleSlot) && (Math.abs(currentEntry - prevEntry) >= minPriceMove);
-            const shouldSendDiscord = true;
+            const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (lastDiscordTime === 0 || isOppositeSignal || isNewM15Candle);
 
             if (shouldSendDiscord) {
                 analyzed.lastDiscordTime = nowMs;
