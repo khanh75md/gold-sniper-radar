@@ -334,7 +334,6 @@ function analyzeMarket(data) {
 }
 
 
-
 app.post('/api/mt5-data', async (req, res) => {
     try {
         const clientKey = req.headers['x-api-key'];
@@ -352,6 +351,8 @@ app.post('/api/mt5-data', async (req, res) => {
             let prevSignal = 'LOCKED';
             let prevEntry = 0;
             let lastDiscordTime = 0;
+            let lastCandleSlot = 0;
+
             try {
                 const prevRes = await fetch(redisUrl, {
                     method: 'POST',
@@ -364,22 +365,28 @@ app.post('/api/mt5-data', async (req, res) => {
                     prevSignal = oldData.aiSniper ? oldData.aiSniper.signal : 'LOCKED';
                     prevEntry = oldData.aiSniper ? oldData.aiSniper.entry : 0;
                     lastDiscordTime = oldData.lastDiscordTime || 0;
+                    lastCandleSlot = oldData.lastCandleSlot || 0;
                 }
             } catch (e) {}
 
             const nowMs = Date.now();
-            const COOLDOWN_MS = 30 * 60 * 1000; // Giữ lệnh 30 phút
+            const COOLDOWN_MS = 15 * 60 * 1000; // 15 phút (1 cây nến M15)
+            // Xác định khung giờ của cây nến M15 hiện tại (ví dụ: 13:00, 13:15, 13:30...)
+            const currentCandleSlot = Math.floor(nowMs / COOLDOWN_MS);
+
             const sig = analyzed.aiSniper.signal;
             const minPriceMove = analyzed.aiSniper.atr * 1.5;
 
             const isOppositeSignal = (sig === 'BUY' && prevSignal === 'SELL') || (sig === 'SELL' && prevSignal === 'BUY');
-            const isCooldownPassed = (nowMs - lastDiscordTime >= COOLDOWN_MS) && (Math.abs(analyzed.aiSniper.entry - prevEntry) >= minPriceMove);
-            const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (lastDiscordTime === 0 || isOppositeSignal || isCooldownPassed);
+            const isNewM15Candle = (currentCandleSlot > lastCandleSlot) && (Math.abs(analyzed.aiSniper.entry - prevEntry) >= minPriceMove);
+            const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (lastDiscordTime === 0 || isOppositeSignal || isNewM15Candle);
 
             if (shouldSendDiscord) {
                 analyzed.lastDiscordTime = nowMs;
+                analyzed.lastCandleSlot = currentCandleSlot;
             } else {
                 analyzed.lastDiscordTime = lastDiscordTime;
+                analyzed.lastCandleSlot = lastCandleSlot;
             }
 
             await fetch(redisUrl, {
@@ -420,6 +427,7 @@ app.post('/api/mt5-data', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+
 
 
 app.get('/api/test-discord', async (req, res) => {
