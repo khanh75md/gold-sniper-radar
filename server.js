@@ -346,6 +346,9 @@ app.post('/api/mt5-data', async (req, res) => {
         const analyzed = analyzeMarket(req.body);
         const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
         const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+        const webhookUrl = process.env.DISCORD_WEBHOOK_URL || (typeof DISCORD_WEBHOOK_URL !== 'undefined' ? DISCORD_WEBHOOK_URL : '');
+
+        let discordStatus = 'NO_REDIS';
         
         if (redisUrl && redisToken) {
             let prevSignal = 'LOCKED';
@@ -363,7 +366,7 @@ app.post('/api/mt5-data', async (req, res) => {
                 if (prevJson && prevJson.result) {
                     const oldData = JSON.parse(prevJson.result);
                     prevSignal = oldData.aiSniper ? oldData.aiSniper.signal : 'LOCKED';
-                    prevEntry = oldData.aiSniper ? oldData.aiSniper.entry : 0;
+                    prevEntry = oldData.aiSniper ? Number(oldData.aiSniper.entry) || 0 : 0;
                     lastDiscordTime = oldData.lastDiscordTime || 0;
                     lastCandleSlot = oldData.lastCandleSlot || 0;
                 }
@@ -371,14 +374,15 @@ app.post('/api/mt5-data', async (req, res) => {
 
             const nowMs = Date.now();
             const COOLDOWN_MS = 15 * 60 * 1000; // 15 phút (1 cây nến M15)
-            // Xác định khung giờ của cây nến M15 hiện tại (ví dụ: 13:00, 13:15, 13:30...)
             const currentCandleSlot = Math.floor(nowMs / COOLDOWN_MS);
 
-            const sig = analyzed.aiSniper.signal;
-            const minPriceMove = analyzed.aiSniper.atr * 1.5;
+            const sig = analyzed.aiSniper ? analyzed.aiSniper.signal : 'WAIT';
+            const currentEntry = Number(analyzed.aiSniper?.entry) || 0;
+            const currentAtr = Number(analyzed.aiSniper?.atr) || 1;
+            const minPriceMove = currentAtr * 0.3; // Chỉ cần lệch 0.3 ATR ở nến M15 mới
 
             const isOppositeSignal = (sig === 'BUY' && prevSignal === 'SELL') || (sig === 'SELL' && prevSignal === 'BUY');
-            const isNewM15Candle = (currentCandleSlot > lastCandleSlot) && (Math.abs(analyzed.aiSniper.entry - prevEntry) >= minPriceMove);
+            const isNewM15Candle = (currentCandleSlot > lastCandleSlot) && (Math.abs(currentEntry - prevEntry) >= minPriceMove);
             const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (lastDiscordTime === 0 || isOppositeSignal || isNewM15Candle);
 
             if (shouldSendDiscord) {
@@ -387,6 +391,9 @@ app.post('/api/mt5-data', async (req, res) => {
             } else {
                 analyzed.lastDiscordTime = lastDiscordTime;
                 analyzed.lastCandleSlot = lastCandleSlot;
+                discordStatus = (sig !== 'BUY' && sig !== 'SELL') 
+                    ? `WAITING_${sig}` 
+                    : `BLOCKED_M15_COOLDOWN`;
             }
 
             await fetch(redisUrl, {
@@ -395,34 +402,40 @@ app.post('/api/mt5-data', async (req, res) => {
                 body: JSON.stringify(['SET', 'gold_radar_state', JSON.stringify(analyzed)])
             });
 
-            if (shouldSendDiscord && DISCORD_WEBHOOK_URL && DISCORD_WEBHOOK_URL.includes('/api/webhooks/')) {
-                const isBuy = sig === 'BUY';
-                const discordPayload = {
-                    username: 'RadarAstro x AI Sniper V4.0',
-                    embeds: [{
-                        title: (isBuy ? '🚀 TÍN HIỆU BUY VÀNG (' : '🔻 TÍN HIỆU SELL VÀNG (') + analyzed.symbol + ')',
-                        description: analyzed.aiSniper.reason,
-                        color: isBuy ? 1096065 : 15679556,
-                        fields: [
-                            { name: '📍 ENTRY', value: '**' + analyzed.aiSniper.entry + '**', inline: true },
-                            { name: '🛑 STOP LOSS', value: '**' + analyzed.aiSniper.sl + '**', inline: true },
-                            { name: '📊 SCORE', value: '**' + analyzed.score + '%**', inline: true },
-                            { name: '🎯 TP 1 (1.5R)', value: '**' + analyzed.aiSniper.tp1 + '**', inline: true },
-                            { name: '🎯 TP 2 (2.5R)', value: '**' + analyzed.aiSniper.tp2 + '**', inline: true },
-                            { name: '⚡ SPREAD / ATR', value: analyzed.spreadPoints + ' pts / ' + analyzed.aiSniper.atr, inline: true }
-                        ],
-                        footer: { text: 'XM Live • ' + analyzed.lastUpdate + ' (Giờ VN)' }
-                    }]
-                };
+            if (shouldSendDiscord) {
+                if (!webhookUrl || !webhookUrl.includes('/api/webhooks/')) {
+                    discordStatus = 'ERROR_INVALID_WEBHOOK_URL';
+                } else {
+                    const isBuy = sig === 'BUY';
+                    const discordPayload = {
+                        username: 'RadarAstro x AI Sniper V4.0',
+                        embeds: [{
+                            title: (isBuy ? '🚀 TÍN HIỆU BUY VÀNG (' : '🔻 TÍN HIỆU SELL VÀNG (') + (analyzed.symbol || 'GOLD.i#') + ')',
+                            description: String(analyzed.aiSniper?.reason || 'Tín hiệu xác nhận'),
+                            color: isBuy ? 1096065 : 15679556,
+                            fields: [
+                                { name: '📍 ENTRY', value: '**' + (analyzed.aiSniper?.entry ?? 'N/A') + '**', inline: true },
+                                { name: '🛑 STOP LOSS', value: '**' + (analyzed.aiSniper?.sl ?? 'N/A') + '**', inline: true },
+                                { name: '📊 SCORE', value: '**' + (analyzed.score ?? 0) + '%**', inline: true },
+                                { name: '🎯 TP 1 (1.5R)', value: '**' + (analyzed.aiSniper?.tp1 ?? 'N/A') + '**', inline: true },
+                                { name: '🎯 TP 2 (2.5R)', value: '**' + (analyzed.aiSniper?.tp2 ?? 'N/A') + '**', inline: true },
+                                { name: '⚡ SPREAD / ATR', value: (analyzed.spreadPoints ?? 0) + ' pts / ' + (analyzed.aiSniper?.atr ?? 0), inline: true }
+                            ],
+                            footer: { text: 'XM Live • ' + (analyzed.lastUpdate || 'Live') + ' (Giờ VN)' }
+                        }]
+                    };
 
-                await fetch(DISCORD_WEBHOOK_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(discordPayload)
-                });
+                    const discordRes = await fetch(webhookUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(discordPayload)
+                    });
+
+                    discordStatus = discordRes.ok ? 'SENT_OK' : `DISCORD_ERR_${discordRes.status}`;
+                }
             }
         }
-        res.json({ success: true, signal: analyzed.aiSniper.signal });
+        res.json({ success: true, signal: analyzed.aiSniper?.signal, discordStatus });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
