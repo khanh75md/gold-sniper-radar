@@ -302,13 +302,11 @@ function analyzeMarket(data) {
                 sniperReason = isTooFar ? '[' + sessionName + '] Giá giảm xa EMA20 • Rình SELL Limit quanh ' + entry : '[' + sessionName + '] Rình SELL Limit quanh ' + entry + ' (EMA20 M5) hoặc phá ' + c5Prev.low.toFixed(digits);
             }
         }
-    } else {
+        } else {
         sniperSignal = 'LOCKED';
         sniperReason = '[' + sessionName + '] H1 (ADX ' + h1Adx.toFixed(1) + ') chưa đạt ngưỡng tối thiểu (' + (all3Bullish || all3Bearish ? minAdxAligned : minAdxStandard) + ').';
     }
 
-    };
-}
 
     return {
         status: 'ACTIVE',
