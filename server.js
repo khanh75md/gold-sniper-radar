@@ -337,6 +337,7 @@ app.post('/api/mt5-data', async (req, res) => {
         if (redisUrl && redisToken) {
             let prevSignal = 'LOCKED';
             let prevEntry = 0;
+            let lastDiscordTime = 0;
             try {
                 const prevRes = await fetch(redisUrl, {
                     method: 'POST',
@@ -348,8 +349,24 @@ app.post('/api/mt5-data', async (req, res) => {
                     const oldData = JSON.parse(prevJson.result);
                     prevSignal = oldData.aiSniper ? oldData.aiSniper.signal : 'LOCKED';
                     prevEntry = oldData.aiSniper ? oldData.aiSniper.entry : 0;
+                    lastDiscordTime = oldData.lastDiscordTime || 0;
                 }
             } catch (e) {}
+
+            const nowMs = Date.now();
+            const COOLDOWN_MS = 30 * 60 * 1000; // Giữ lệnh 30 phút
+            const sig = analyzed.aiSniper.signal;
+            const minPriceMove = analyzed.aiSniper.atr * 1.5;
+
+            const isOppositeSignal = (sig === 'BUY' && prevSignal === 'SELL') || (sig === 'SELL' && prevSignal === 'BUY');
+            const isCooldownPassed = (nowMs - lastDiscordTime >= COOLDOWN_MS) && (Math.abs(analyzed.aiSniper.entry - prevEntry) >= minPriceMove);
+            const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (lastDiscordTime === 0 || isOppositeSignal || isCooldownPassed);
+
+            if (shouldSendDiscord) {
+                analyzed.lastDiscordTime = nowMs;
+            } else {
+                analyzed.lastDiscordTime = lastDiscordTime;
+            }
 
             await fetch(redisUrl, {
                 method: 'POST',
@@ -357,10 +374,7 @@ app.post('/api/mt5-data', async (req, res) => {
                 body: JSON.stringify(['SET', 'gold_radar_state', JSON.stringify(analyzed)])
             });
 
-            const sig = analyzed.aiSniper.signal;
-            const isNewSignal = (sig === 'BUY' || sig === 'SELL') && (sig !== prevSignal || Math.abs(analyzed.aiSniper.entry - prevEntry) > 0.5);
-
-            if (isNewSignal && DISCORD_WEBHOOK_URL && DISCORD_WEBHOOK_URL.includes('/api/webhooks/')) {
+            if (shouldSendDiscord && DISCORD_WEBHOOK_URL && DISCORD_WEBHOOK_URL.includes('/api/webhooks/')) {
                 const isBuy = sig === 'BUY';
                 const discordPayload = {
                     username: 'RadarAstro x AI Sniper V4.0',
@@ -372,7 +386,7 @@ app.post('/api/mt5-data', async (req, res) => {
                             { name: '📍 ENTRY', value: '**' + analyzed.aiSniper.entry + '**', inline: true },
                             { name: '🛑 STOP LOSS', value: '**' + analyzed.aiSniper.sl + '**', inline: true },
                             { name: '📊 SCORE', value: '**' + analyzed.score + '%**', inline: true },
-                                                        { name: '🎯 TP 1 (1.5R)', value: '**' + analyzed.aiSniper.tp1 + '**', inline: true },
+                            { name: '🎯 TP 1 (1.5R)', value: '**' + analyzed.aiSniper.tp1 + '**', inline: true },
                             { name: '🎯 TP 2 (2.5R)', value: '**' + analyzed.aiSniper.tp2 + '**', inline: true },
                             { name: '⚡ SPREAD / ATR', value: analyzed.spreadPoints + ' pts / ' + analyzed.aiSniper.atr, inline: true }
                         ],
@@ -392,6 +406,7 @@ app.post('/api/mt5-data', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+
 
 app.get('/api/test-discord', async (req, res) => {
     try {
