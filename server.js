@@ -307,11 +307,6 @@ function analyzeMarket(data) {
         sniperReason = '[' + sessionName + '] H1 (ADX ' + h1Adx.toFixed(1) + ') chưa đạt ngưỡng tối thiểu (' + (all3Bullish || all3Bearish ? minAdxAligned : minAdxStandard) + ').';
     }
 
-    return {
-        status: 'ACTIVE', lastUpdate: vnTimeStr, symbol, digits, bid, ask, spreadPoints, isRollover,
-        radarAstro: { trend: radarTrend, note: radarNote, h4Trend: h4Trend + ' (Đỉnh:' + h4SwingHigh.toFixed(0) + ' / Đáy:' + h4SwingLow.toFixed(0) + ')', h1Trend, m15Trend, adx: Number(h1Adx.toFixed(1)), rsi: Number(h1Rsi.toFixed(1)) },
-        aiSniper: { signal: sniperSignal, reason: sniperReason, m5Status, entry, sl, tp1, tp2, atr: Number(m5Atr.toFixed(digits)), m15Rsi: Number(m15Rsi.toFixed(1)) },
-        score
     };
 }
 
