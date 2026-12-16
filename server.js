@@ -122,19 +122,25 @@ function analyzeMarket(data) {
     const vnHour = Number(now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit' }));
     const isRollover = (vnHour >= 4 && vnHour < 7);
 
-    // Xác định phiên giao dịch (Giờ VN) & Ngưỡng ADX tương ứng
+    // Xác định phiên giao dịch (Giờ VN) & Thông số ADX + EMA20 tương ứng
     let sessionName = 'PHIÊN Á';
     let minAdxAligned = 12;   // Ngưỡng ADX khi đồng thuận H1 + M15 + M5
     let minAdxStandard = 16;  // Ngưỡng ADX khi chỉ có H1 hoặc M15
+    let emaZoneMult = 0.25;   // Vùng hút EMA20 hẹp (0.25 ATR) vì phiên Á biên độ nhỏ
+    let maxOverExt = 0.80;    // Chặn Momentum nếu giá đã chạy xa EMA20 quá 0.8 ATR
 
     if (vnHour >= 14 && vnHour < 19) {
         sessionName = 'PHIÊN ÂU';
         minAdxAligned = 14;
         minAdxStandard = 17;
+        emaZoneMult = 0.35;   // Phiên Âu cho phép râu nến quét nhẹ quanh EMA20 (0.35 ATR)
+        maxOverExt = 1.10;    // Chặn Momentum nếu giá đã chạy xa EMA20 quá 1.1 ATR
     } else if (vnHour >= 19 || vnHour < 4) {
         sessionName = 'PHIÊN MỸ';
         minAdxAligned = 16;
         minAdxStandard = 19;
+        emaZoneMult = 0.50;   // Phiên Mỹ râu nến dài, nới vùng hồi EMA20 lên 0.50 ATR
+        maxOverExt = 1.40;    // Phiên Mỹ sóng mạnh nhưng quá 1.4 ATR sẽ cấm đuổi lệnh
     } else if (isRollover) {
         sessionName = 'GIAO PHIÊN';
     }
@@ -212,6 +218,7 @@ function analyzeMarket(data) {
         radarTrend = 'SELL_ONLY';
         radarNote = '[' + sessionName + '] Sóng M15 GIẢM mạnh (ADX ' + m15Adx.toFixed(1) + ') • Đáy H4 chốt xa: ' + h4SwingLow.toFixed(digits);
     }
+
     let score = 20;
     if (radarTrend !== 'NO_TRADE') score += 30;
     if (all3Bullish || all3Bearish) score += 25;
@@ -222,17 +229,20 @@ function analyzeMarket(data) {
     let sniperReason = 'Đang rình điểm bóp cò trên khung M5...';
     let entry = 0, sl = 0, tp1 = 0, tp2 = 0;
 
-        if (isRollover || spreadPoints > 50) {
+    if (isRollover || spreadPoints > 50) {
         sniperSignal = 'BLOCKED';
         sniperReason = 'Spread XM đang giãn (' + spreadPoints + ' pts) hoặc giờ giao phiên. Tạm ngưng.';
     } else if (radarTrend === 'BUY_ONLY') {
         if (m5Status === 'TĂNG') score += 5;
         if (m15Rsi > 78) {
             sniperSignal = 'WAIT';
-            sniperReason = 'RSI M15 quá mua (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
+            sniperReason = '[' + sessionName + '] RSI M15 quá mua (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
         } else {
-            const pullbackBuy = c5Closed.low <= m5Ema20 + (m5Atr * 0.3) && c5Closed.close > m5Ema50 && c5Closed.close > c5Closed.open;
-            const momentumBuy = c5Closed.close > m5Ema20 && c5Closed.close > c5Closed.open && c5Closed.close > c5Prev.high && m5Status === 'TĂNG';
+            // Pullback Buy: Râu nến M5 chạm vùng EMA20 động theo phiên (emaZoneMult) và đóng nến xanh trên EMA50
+            const pullbackBuy = c5Closed.low <= m5Ema20 + (m5Atr * emaZoneMult) && c5Closed.close > m5Ema50 && c5Closed.close > c5Closed.open;
+            // Momentum Buy: Phá đỉnh nến trước NHƯNG giá hiện tại không được cách xa EMA20 quá giới hạn phiên (maxOverExt)
+            const notOverExtendedBuy = (ask - m5Ema20) <= (m5Atr * maxOverExt);
+            const momentumBuy = c5Closed.close > m5Ema20 && c5Closed.close > c5Closed.open && c5Closed.close > c5Prev.high && m5Status === 'TĂNG' && notOverExtendedBuy;
 
             if (pullbackBuy || momentumBuy) {
                 sniperSignal = 'BUY';
@@ -245,7 +255,7 @@ function analyzeMarket(data) {
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
                     ? Number(h4SwingHigh.toFixed(digits))
                     : Number((entry + slDist * 2.5).toFixed(digits));
-                sniperReason = '[' + sessionName + '] ' + (pullbackBuy ? 'M5 hồi bật tăng xác nhận!' : 'M5 bứt phá xu hướng Tăng!');
+                sniperReason = '[' + sessionName + '] ' + (pullbackBuy ? 'M5 hồi bật tăng vùng EMA20!' : 'M5 bứt phá xu hướng Tăng!');
                 score = Math.min(98, score + 5);
             } else {
                 // Tính sẵn Entry / SL / TP dự kiến tại vùng EMA20 M5 để đánh Scalping
@@ -257,48 +267,28 @@ function analyzeMarket(data) {
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
                     ? Number(h4SwingHigh.toFixed(digits))
                     : Number((entry + slDist * 2.5).toFixed(digits));
-                sniperReason = 'Rình BUY Limit quanh ' + entry + ' (EMA20 M5) hoặc chờ đóng nến xanh vượt ' + c5Prev.high.toFixed(digits);
+                
+                const isTooFar = (ask - m5Ema20) > (m5Atr * maxOverExt);
+                sniperReason = isTooFar
+                    ? '[' + sessionName + '] Giá chạy xa EMA20 • Rình BUY Limit quanh ' + entry
+                    : '[' + sessionName + '] Rình BUY Limit quanh ' + entry + ' (EMA20 M5) hoặc vượt ' + c5Prev.high.toFixed(digits);
             }
         }
     } else if (radarTrend === 'SELL_ONLY') {
         if (m5Status === 'GIẢM') score += 5;
         if (m15Rsi < 22) {
             sniperSignal = 'WAIT';
-            sniperReason = 'RSI M15 quá bán (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
+            sniperReason = '[' + sessionName + '] RSI M15 quá bán (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
         } else {
-            const pullbackSell = c5Closed.high >= m5Ema20 - (m5Atr * 0.3) && c5Closed.close < m5Ema50 && c5Closed.close < c5Closed.open;
-            const momentumSell = c5Closed.close < m5Ema20 && c5Closed.close < c5Closed.open && c5Closed.close < c5Prev.low && m5Status === 'GIẢM';
+            // Pullback Sell: Râu nến M5 chạm vùng EMA20 động theo phiên (emaZoneMult) và đóng nến đỏ dưới EMA50
+            const pullbackSell = c5Closed.high >= m5Ema20 - (m5Atr * emaZoneMult) && c5Closed.close < m5Ema50 && c5Closed.close < c5Closed.open;
+            // Momentum Sell: Phá đáy nến trước NHƯNG giá hiện tại không được cách xa EMA20 quá giới hạn phiên (maxOverExt)
+            const notOverExtendedSell = (m5Ema20 - bid) <= (m5Atr * maxOverExt);
+            const momentumSell = c5Closed.close < m5Ema20 && c5Closed.close < c5Closed.open && c5Closed.close < c5Prev.low && m5Status === 'GIẢM' && notOverExtendedSell;
 
             if (pullbackSell || momentumSell) {
                 sniperSignal = 'SELL';
                 entry = bid;
-                const slDist = Math.max(m5Atr * 1.8, (c5Closed.high - bid) + m5Atr * 0.3);
-                sl = Number((entry + slDist).toFixed(digits));
-                tp1 = Number((entry - slDist * 1.5).toFixed(digits));
-
-                const h4Dist = entry - h4SwingLow;
-                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
-                    ? Number(h4SwingLow.toFixed(digits))
-                    : Number((entry - slDist * 2.5).toFixed(digits));
-                sniperReason = '[' + sessionName + '] ' + (pullbackSell ? 'M5 hồi đảo chiều giảm!' : 'M5 phá đáy tiếp diễn Giảm!');
-                score = Math.min(98, score + 5);
-            } else {
-                // Tính sẵn Entry / SL / TP dự kiến tại vùng EMA20 M5 để đánh Scalping
-                entry = Number(Math.max(bid, m5Ema20).toFixed(digits));
-                const slDist = m5Atr * 1.8;
-                sl = Number((entry + slDist).toFixed(digits));
-                tp1 = Number((entry - slDist * 1.5).toFixed(digits));
-                const h4Dist = entry - h4SwingLow;
-                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
-                    ? Number(h4SwingLow.toFixed(digits))
-                    : Number((entry - slDist * 2.5).toFixed(digits));
-                sniperReason = 'Rình SELL Limit quanh ' + entry + ' (EMA20 M5) hoặc chờ đóng nến đỏ phá ' + c5Prev.low.toFixed(digits);
-            }
-        }
-    } else {
-        sniperSignal = 'LOCKED';
-        sniperReason = '[' + sessionName + '] H1 (ADX ' + h1Adx.toFixed(1) + ') chưa đạt ngưỡng tối thiểu (' + (all3Bullish || all3Bearish ? minAdxAligned : minAdxStandard) + ').';
-    }
 
     return {
         status: 'ACTIVE',
