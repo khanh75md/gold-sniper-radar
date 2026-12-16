@@ -122,11 +122,11 @@ function analyzeMarket(data) {
     const vnHour = Number(now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit' }));
     const isRollover = (vnHour >= 4 && vnHour < 7);
 
-    // 1. Phân tích H4 (Chỉ dùng để tham khảo & lấy đỉnh/đáy làm TP2 xa)
+    // 1. Phân tích H4 (Tham khảo & lấy đỉnh/đáy làm TP2 xa)
     const h4Closes = h4.map(c => c.close);
     const h4Ema20 = calculateEMA(h4Closes, 20).pop();
     const h4Ema50 = calculateEMA(h4Closes, 50).pop();
-    let h4Trend = h4Ema20 > h4Ema50 ? 'BULLISH' : (h4Ema20 < h4Ema50 ? 'BEARISH' : 'SIDEWAY');
+    let h4Trend = h4Ema20 > h4Ema50 ? 'TĂNG' : (h4Ema20 < h4Ema50 ? 'GIẢM' : 'ĐI NGANG');
 
     const recentH4 = h4.slice(-30);
     const h4SwingHigh = Math.max(...recentH4.map(c => c.high));
@@ -140,9 +140,9 @@ function analyzeMarket(data) {
     const h1Adx = calculateADX(h1, 14);
     const h1Rsi = calculateRSI(h1Closes, 14);
 
-    let h1Trend = 'SIDEWAY';
-    if (h1Last > h1Ema50 && h1Ema20 > h1Ema50) h1Trend = 'BULLISH';
-    else if (h1Last < h1Ema50 && h1Ema20 < h1Ema50) h1Trend = 'BEARISH';
+    let h1Trend = 'ĐI NGANG';
+    if (h1Last > h1Ema50 && h1Ema20 > h1Ema50) h1Trend = 'TĂNG';
+    else if (h1Last < h1Ema50 && h1Ema20 < h1Ema50) h1Trend = 'GIẢM';
 
     const m15Closes = m15.map(c => c.close);
     const m15Ema20 = calculateEMA(m15Closes, 20).pop();
@@ -152,24 +152,24 @@ function analyzeMarket(data) {
     const m15Rsi = calculateRSI(m15Closes, 14);
     const m15Atr = calculateATR(m15, 14);
 
-    let m15Trend = 'SIDEWAY';
-    if (m15Last > m15Ema20 && m15Ema20 > m15Ema50) m15Trend = 'BULLISH';
-    else if (m15Last < m15Ema20 && m15Ema20 < m15Ema50) m15Trend = 'BEARISH';
+    let m15Trend = 'ĐI NGANG';
+    if (m15Last > m15Ema20 && m15Ema20 > m15Ema50) m15Trend = 'TĂNG';
+    else if (m15Last < m15Ema20 && m15Ema20 < m15Ema50) m15Trend = 'GIẢM';
 
     // --- TẦNG 1: RADARASTRO (KHÔNG BỊ H4 KHÓA) ---
     let radarTrend = 'NO_TRADE';
     let radarNote = 'H1 & M15 đang tích lũy hẹp, chờ phá vỡ biên độ.';
 
-    if (h1Trend === 'BULLISH' && h1Adx >= 16) {
+    if (h1Trend === 'TĂNG' && h1Adx >= 16) {
         radarTrend = 'BUY_ONLY';
         radarNote = 'H1 Tăng (ADX ' + h1Adx.toFixed(1) + ') • Đỉnh H4 mục tiêu: ' + h4SwingHigh.toFixed(digits);
-    } else if (h1Trend === 'BEARISH' && h1Adx >= 16) {
+    } else if (h1Trend === 'GIẢM' && h1Adx >= 16) {
         radarTrend = 'SELL_ONLY';
         radarNote = 'H1 Giảm (ADX ' + h1Adx.toFixed(1) + ') • Đáy H4 mục tiêu: ' + h4SwingLow.toFixed(digits);
-    } else if (m15Trend === 'BULLISH' && m15Adx >= 18) {
+    } else if (m15Trend === 'TĂNG' && m15Adx >= 18) {
         radarTrend = 'BUY_ONLY';
         radarNote = 'Sóng M15 Tăng (ADX ' + m15Adx.toFixed(1) + ') • Đỉnh H4 mục tiêu: ' + h4SwingHigh.toFixed(digits);
-    } else if (m15Trend === 'BEARISH' && m15Adx >= 18) {
+    } else if (m15Trend === 'GIẢM' && m15Adx >= 18) {
         radarTrend = 'SELL_ONLY';
         radarNote = 'Sóng M15 Giảm (ADX ' + m15Adx.toFixed(1) + ') • Đáy H4 mục tiêu: ' + h4SwingLow.toFixed(digits);
     }
@@ -183,9 +183,9 @@ function analyzeMarket(data) {
     const c5Prev = hasM5 ? m5[m5.length - 3] : m15[m15.length - 3];
     const c5Closed = hasM5 ? m5[m5.length - 2] : m15[m15.length - 2];
 
-    let m5Status = 'NEUTRAL';
-    if (c5Closed.close > m5Ema20 && m5Ema20 > m5Ema50) m5Status = 'BULLISH';
-    else if (c5Closed.close < m5Ema20 && m5Ema20 < m5Ema50) m5Status = 'BEARISH';
+    let m5Status = 'TRUNG TÍNH';
+    if (c5Closed.close > m5Ema20 && m5Ema20 > m5Ema50) m5Status = 'TĂNG';
+    else if (c5Closed.close < m5Ema20 && m5Ema20 < m5Ema50) m5Status = 'GIẢM';
 
     let score = 25;
     if (radarTrend !== 'NO_TRADE') score += 35;
@@ -200,13 +200,13 @@ function analyzeMarket(data) {
         sniperSignal = 'BLOCKED';
         sniperReason = 'Spread XM đang giãn (' + spreadPoints + ' pts) hoặc giờ giao phiên. Tạm ngưng.';
     } else if (radarTrend === 'BUY_ONLY') {
-        if (m5Status === 'BULLISH') score += 5;
+        if (m5Status === 'TĂNG') score += 5;
         if (m15Rsi > 78) {
             sniperSignal = 'WAIT';
             sniperReason = 'RSI M15 quá mua (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
         } else {
             const pullbackBuy = c5Closed.low <= m5Ema20 + (m5Atr * 0.3) && c5Closed.close > m5Ema50 && c5Closed.close > c5Closed.open;
-            const momentumBuy = c5Closed.close > m5Ema20 && c5Closed.close > c5Closed.open && c5Closed.close > c5Prev.high && m5Status === 'BULLISH';
+            const momentumBuy = c5Closed.close > m5Ema20 && c5Closed.close > c5Closed.open && c5Closed.close > c5Prev.high && m5Status === 'TĂNG';
 
             if (pullbackBuy || momentumBuy) {
                 sniperSignal = 'BUY';
@@ -215,7 +215,6 @@ function analyzeMarket(data) {
                 sl = Number((entry - slDist).toFixed(digits));
                 tp1 = Number((entry + slDist * 1.5).toFixed(digits));
 
-                // Tính TP2 theo đỉnh H4 nếu nằm trong khoảng hợp lý (2.0R - 4.5R)
                 const h4Dist = h4SwingHigh - entry;
                 if (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) {
                     tp2 = Number(h4SwingHigh.toFixed(digits));
@@ -230,13 +229,13 @@ function analyzeMarket(data) {
             }
         }
     } else if (radarTrend === 'SELL_ONLY') {
-        if (m5Status === 'BEARISH') score += 5;
+        if (m5Status === 'GIẢM') score += 5;
         if (m15Rsi < 22) {
             sniperSignal = 'WAIT';
             sniperReason = 'RSI M15 quá bán (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
         } else {
             const pullbackSell = c5Closed.high >= m5Ema20 - (m5Atr * 0.3) && c5Closed.close < m5Ema50 && c5Closed.close < c5Closed.open;
-            const momentumSell = c5Closed.close < m5Ema20 && c5Closed.close < c5Closed.open && c5Closed.close < c5Prev.low && m5Status === 'BEARISH';
+            const momentumSell = c5Closed.close < m5Ema20 && c5Closed.close < c5Closed.open && c5Closed.close < c5Prev.low && m5Status === 'GIẢM';
 
             if (pullbackSell || momentumSell) {
                 sniperSignal = 'SELL';
@@ -245,7 +244,6 @@ function analyzeMarket(data) {
                 sl = Number((entry + slDist).toFixed(digits));
                 tp1 = Number((entry - slDist * 1.5).toFixed(digits));
 
-                // Tính TP2 theo đáy H4 nếu nằm trong khoảng hợp lý (2.0R - 4.5R)
                 const h4Dist = entry - h4SwingLow;
                 if (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) {
                     tp2 = Number(h4SwingLow.toFixed(digits));
@@ -276,7 +274,7 @@ function analyzeMarket(data) {
         radarAstro: {
             trend: radarTrend,
             note: radarNote,
-            h4Trend: h4Trend + ' (H:' + h4SwingHigh.toFixed(0) + '/L:' + h4SwingLow.toFixed(0) + ')',
+            h4Trend: h4Trend + ' (Đỉnh:' + h4SwingHigh.toFixed(0) + ' / Đáy:' + h4SwingLow.toFixed(0) + ')',
             h1Trend,
             adx: Number(h1Adx.toFixed(1)),
             rsi: Number(h1Rsi.toFixed(1))
