@@ -222,10 +222,11 @@ function analyzeMarket(data) {
     let sniperReason = 'Đang rình điểm bóp cò trên khung M5...';
     let entry = 0, sl = 0, tp1 = 0, tp2 = 0;
 
-    if (isRollover || spreadPoints > 50) {
+        if (isRollover || spreadPoints > 50) {
         sniperSignal = 'BLOCKED';
         sniperReason = 'Spread XM đang giãn (' + spreadPoints + ' pts) hoặc giờ giao phiên. Tạm ngưng.';
     } else if (radarTrend === 'BUY_ONLY') {
+        if (m5Status === 'TĂNG') score += 5;
         if (m15Rsi > 78) {
             sniperSignal = 'WAIT';
             sniperReason = 'RSI M15 quá mua (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
@@ -241,19 +242,26 @@ function analyzeMarket(data) {
                 tp1 = Number((entry + slDist * 1.5).toFixed(digits));
 
                 const h4Dist = h4SwingHigh - entry;
-                if (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) {
-                    tp2 = Number(h4SwingHigh.toFixed(digits));
-                    sniperReason = '[' + sessionName + '] ' + (pullbackBuy ? 'M5 hồi bật tăng!' : 'M5 bứt phá tăng!') + ' TP2 chốt xa tại đỉnh H4.';
-                } else {
-                    tp2 = Number((entry + slDist * 2.5).toFixed(digits));
-                    sniperReason = '[' + sessionName + '] ' + (pullbackBuy ? 'M5 hồi chạm hỗ trợ động và bật nến xanh!' : 'M5 bứt phá tiếp diễn xu hướng Tăng!');
-                }
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
+                    ? Number(h4SwingHigh.toFixed(digits))
+                    : Number((entry + slDist * 2.5).toFixed(digits));
+                sniperReason = '[' + sessionName + '] ' + (pullbackBuy ? 'M5 hồi bật tăng xác nhận!' : 'M5 bứt phá xu hướng Tăng!');
                 score = Math.min(98, score + 5);
             } else {
-                sniperReason = 'Đèn xanh BUY (' + sessionName + '): Chờ M5 hồi về ' + m5Ema20.toFixed(digits) + ' hoặc đóng xanh vượt ' + c5Prev.high.toFixed(digits);
+                // Tính sẵn Entry / SL / TP dự kiến tại vùng EMA20 M5 để đánh Scalping
+                entry = Number(Math.min(ask, m5Ema20).toFixed(digits));
+                const slDist = m5Atr * 1.8;
+                sl = Number((entry - slDist).toFixed(digits));
+                tp1 = Number((entry + slDist * 1.5).toFixed(digits));
+                const h4Dist = h4SwingHigh - entry;
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
+                    ? Number(h4SwingHigh.toFixed(digits))
+                    : Number((entry + slDist * 2.5).toFixed(digits));
+                sniperReason = 'Rình BUY Limit quanh ' + entry + ' (EMA20 M5) hoặc chờ đóng nến xanh vượt ' + c5Prev.high.toFixed(digits);
             }
         }
     } else if (radarTrend === 'SELL_ONLY') {
+        if (m5Status === 'GIẢM') score += 5;
         if (m15Rsi < 22) {
             sniperSignal = 'WAIT';
             sniperReason = 'RSI M15 quá bán (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
@@ -269,16 +277,22 @@ function analyzeMarket(data) {
                 tp1 = Number((entry - slDist * 1.5).toFixed(digits));
 
                 const h4Dist = entry - h4SwingLow;
-                if (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) {
-                    tp2 = Number(h4SwingLow.toFixed(digits));
-                    sniperReason = '[' + sessionName + '] ' + (pullbackSell ? 'M5 hồi đảo chiều giảm!' : 'M5 phá đáy giảm!') + ' TP2 chốt xa tại đáy H4.';
-                } else {
-                    tp2 = Number((entry - slDist * 2.5).toFixed(digits));
-                    sniperReason = '[' + sessionName + '] ' + (pullbackSell ? 'M5 hồi chạm kháng cự động và đảo chiều giảm!' : 'M5 phá đáy tiếp diễn xu hướng Giảm!');
-                }
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
+                    ? Number(h4SwingLow.toFixed(digits))
+                    : Number((entry - slDist * 2.5).toFixed(digits));
+                sniperReason = '[' + sessionName + '] ' + (pullbackSell ? 'M5 hồi đảo chiều giảm!' : 'M5 phá đáy tiếp diễn Giảm!');
                 score = Math.min(98, score + 5);
             } else {
-                sniperReason = 'Đèn xanh SELL (' + sessionName + '): Chờ M5 hồi lên ' + m5Ema20.toFixed(digits) + ' hoặc đóng đỏ phá ' + c5Prev.low.toFixed(digits);
+                // Tính sẵn Entry / SL / TP dự kiến tại vùng EMA20 M5 để đánh Scalping
+                entry = Number(Math.max(bid, m5Ema20).toFixed(digits));
+                const slDist = m5Atr * 1.8;
+                sl = Number((entry + slDist).toFixed(digits));
+                tp1 = Number((entry - slDist * 1.5).toFixed(digits));
+                const h4Dist = entry - h4SwingLow;
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
+                    ? Number(h4SwingLow.toFixed(digits))
+                    : Number((entry - slDist * 2.5).toFixed(digits));
+                sniperReason = 'Rình SELL Limit quanh ' + entry + ' (EMA20 M5) hoặc chờ đóng nến đỏ phá ' + c5Prev.low.toFixed(digits);
             }
         }
     } else {
