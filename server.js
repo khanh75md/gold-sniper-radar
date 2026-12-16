@@ -271,7 +271,7 @@ function analyzeMarket(data) {
                     : '[' + sessionName + '] Rình BUY Limit quanh ' + entry + ' (EMA20 M5) hoặc vượt ' + c5Prev.high.toFixed(digits);
             }
         }
-    } else if (radarTrend === 'SELL_ONLY') {
+        } else if (radarTrend === 'SELL_ONLY') {
         if (m5Status === 'GIẢM') score += 5;
         if (m15Rsi < 22) {
             sniperSignal = 'WAIT';
@@ -287,12 +287,33 @@ function analyzeMarket(data) {
                 const slDist = Math.max(m5Atr * 1.8, (c5Closed.high - bid) + m5Atr * 0.3);
                 sl = Number((entry + slDist).toFixed(digits));
                 tp1 = Number((entry - slDist * 1.5).toFixed(digits));
-
                 const h4Dist = entry - h4SwingLow;
-                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5)
-                    ? Number(h4SwingLow.toFixed(digits))
-                    : Number((entry - slDist * 2.5).toFixed(digits));
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingLow.toFixed(digits)) : Number((entry - slDist * 2.5).toFixed(digits));
                 sniperReason = '[' + sessionName + '] ' + (pullbackSell ? 'M5 hồi đảo chiều vùng EMA20!' : 'M5 phá đáy tiếp diễn Giảm!');
+                score = Math.min(98, score + 5);
+            } else {
+                entry = Number(Math.max(bid, m5Ema20).toFixed(digits));
+                const slDist = m5Atr * 1.8;
+                sl = Number((entry + slDist).toFixed(digits));
+                tp1 = Number((entry - slDist * 1.5).toFixed(digits));
+                const h4Dist = entry - h4SwingLow;
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingLow.toFixed(digits)) : Number((entry - slDist * 2.5).toFixed(digits));
+                const isTooFar = (m5Ema20 - bid) > (m5Atr * maxOverExt);
+                sniperReason = isTooFar ? '[' + sessionName + '] Giá giảm xa EMA20 • Rình SELL Limit quanh ' + entry : '[' + sessionName + '] Rình SELL Limit quanh ' + entry + ' (EMA20 M5) hoặc phá ' + c5Prev.low.toFixed(digits);
+            }
+        }
+    } else {
+        sniperSignal = 'LOCKED';
+        sniperReason = '[' + sessionName + '] H1 (ADX ' + h1Adx.toFixed(1) + ') chưa đạt ngưỡng tối thiểu (' + (all3Bullish || all3Bearish ? minAdxAligned : minAdxStandard) + ').';
+    }
+
+    return {
+        status: 'ACTIVE', lastUpdate: vnTimeStr, symbol, digits, bid, ask, spreadPoints, isRollover,
+        radarAstro: { trend: radarTrend, note: radarNote, h4Trend: h4Trend + ' (Đỉnh:' + h4SwingHigh.toFixed(0) + ' / Đáy:' + h4SwingLow.toFixed(0) + ')', h1Trend, m15Trend, adx: Number(h1Adx.toFixed(1)), rsi: Number(h1Rsi.toFixed(1)) },
+        aiSniper: { signal: sniperSignal, reason: sniperReason, m5Status, entry, sl, tp1, tp2, atr: Number(m5Atr.toFixed(digits)), m15Rsi: Number(m15Rsi.toFixed(1)) },
+        score
+    };
+}
 
     return {
         status: 'ACTIVE',
