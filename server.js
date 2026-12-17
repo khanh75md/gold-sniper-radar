@@ -369,6 +369,7 @@ app.post('/api/mt5-data', async (req, res) => {
         
         if (redisUrl && redisToken) {
             let prevSignal = 'LOCKED';
+            let prevEntry = 0;
             let lastDiscordTime = 0;
             let lastCandleSlot = 0;
 
@@ -382,6 +383,7 @@ app.post('/api/mt5-data', async (req, res) => {
                 if (prevJson && prevJson.result) {
                     const oldData = JSON.parse(prevJson.result);
                     prevSignal = oldData.aiSniper ? oldData.aiSniper.signal : 'LOCKED';
+                    prevEntry = oldData.aiSniper ? (Number(oldData.aiSniper.entry) || 0) : 0;
                     lastDiscordTime = oldData.lastDiscordTime || 0;
                     lastCandleSlot = oldData.lastCandleSlot || 0;
                 }
@@ -392,13 +394,17 @@ app.post('/api/mt5-data', async (req, res) => {
             const currentCandleSlot = Math.floor(nowMs / COOLDOWN_MS);
 
             const sig = analyzed.aiSniper ? analyzed.aiSniper.signal : 'WAIT';
+            const currentEntry = Number(analyzed.aiSniper?.entry) || 0;
+            const currentAtr = Number(analyzed.aiSniper?.atr) || 1;
 
             // 1. Đảo chiều (BUY <-> SELL) -> Báo ngay lập tức
             const isOppositeSignal = (sig === 'BUY' && prevSignal === 'SELL') || (sig === 'SELL' && prevSignal === 'BUY');
-            // 2. Sang cây nến M15 mới -> Cho phép báo 1 lần trong cây nến đó
-            const isNewM15Candle = (currentCandleSlot > lastCandleSlot);
-            // 3. Trước đó đang WAIT nay mới có tín hiệu -> Báo ngay nếu khác cây nến đã gửi gần nhất (hoặc chưa từng gửi)
-            const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (lastDiscordTime === 0 || isOppositeSignal || isNewM15Candle);
+            // 2. Sang cây nến M15 mới VÀ giá thoát khỏi vùng entry cũ tối thiểu 0.8 ATR (hoặc đã qua 3 nến M15 = 45 phút)
+            const priceMovedEnough = Math.abs(currentEntry - prevEntry) >= (currentAtr * 0.8);
+            const passed3Candles = (currentCandleSlot - lastCandleSlot) >= 3;
+            const isNewValidM15 = (currentCandleSlot > lastCandleSlot) && (priceMovedEnough || passed3Candles);
+
+            const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (lastDiscordTime === 0 || isOppositeSignal || isNewValidM15);
 
             if (shouldSendDiscord) {
                 analyzed.lastDiscordTime = nowMs;
@@ -408,7 +414,7 @@ app.post('/api/mt5-data', async (req, res) => {
                 analyzed.lastCandleSlot = lastCandleSlot;
                 discordStatus = (sig !== 'BUY' && sig !== 'SELL') 
                     ? `WAITING_${sig}` 
-                    : `WAIT_NEXT_M15_CANDLE`;
+                    : `ANTI_DUPLICATE_ZONE`;
             }
 
             await fetch(redisUrl, {
@@ -455,7 +461,6 @@ app.post('/api/mt5-data', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
-
 
 
 
