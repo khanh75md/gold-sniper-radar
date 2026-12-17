@@ -195,9 +195,19 @@ function analyzeMarket(data) {
     const all3Bullish = (h1Trend === 'TĂNG' && m15Trend === 'TĂNG' && m5Status === 'TĂNG');
     const all3Bearish = (h1Trend === 'GIẢM' && m15Trend === 'GIẢM' && m5Status === 'GIẢM');
 
-    // --- TẦNG 1: RADARASTRO ---
+      // --- TẦNG 1: RADARASTRO (CÓ ĐÓN ĐẢO CHIỀU SỚM) ---
     let radarTrend = 'NO_TRADE';
+    let isEarlyReversal = false;
     let radarNote = '[' + sessionName + '] Chờ ADX đạt ngưỡng (' + minAdxAligned + ' nếu thuận H1+M15+M5 / ' + minAdxStandard + ' lẻ khung).';
+
+    // Tính đỉnh/đáy 12 nến M15 gần nhất (3 giờ) để phát hiện phá vỡ cấu trúc sớm (MSS)
+    const recentM15 = m15.slice(-13, -1);
+    const m15SwingHigh = Math.max(...recentM15.map(c => c.high));
+    const m15SwingLow = Math.min(...recentM15.map(c => c.low));
+
+    // Điều kiện đảo chiều sớm: M15 đảo chiều + phá vỡ đỉnh/đáy 3h gần nhất + RSI xác nhận động lượng
+    const earlyBullish = (h1Trend !== 'TĂNG') && (m15Last > m15Ema50) && (m15Last > m15SwingHigh) && (m15Rsi >= 55) && (m15Adx >= minAdxAligned);
+    const earlyBearish = (h1Trend !== 'GIẢM') && (m15Last < m15Ema50) && (m15Last < m15SwingLow) && (m15Rsi <= 45) && (m15Adx >= minAdxAligned);
 
     if (all3Bullish && h1Adx >= minAdxAligned) {
         radarTrend = 'BUY_ONLY';
@@ -205,6 +215,14 @@ function analyzeMarket(data) {
     } else if (all3Bearish && h1Adx >= minAdxAligned) {
         radarTrend = 'SELL_ONLY';
         radarNote = '[' + sessionName + '] Thuận 3 khung H1+M15+M5 GIẢM (ADX ' + h1Adx.toFixed(1) + ') • Đáy H4 chốt xa: ' + h4SwingLow.toFixed(digits);
+    } else if (earlyBullish) {
+        radarTrend = 'BUY_ONLY';
+        isEarlyReversal = true;
+        radarNote = '[' + sessionName + '] ⚡ ĐẢO CHIỀU SỚM TĂNG: M15 phá đỉnh 3h (' + m15SwingHigh.toFixed(digits) + ') • RSI M15: ' + m15Rsi.toFixed(1);
+    } else if (earlyBearish) {
+        radarTrend = 'SELL_ONLY';
+        isEarlyReversal = true;
+        radarNote = '[' + sessionName + '] ⚡ ĐẢO CHIỀU SỚM GIẢM: M15 phá đáy 3h (' + m15SwingLow.toFixed(digits) + ') • RSI M15: ' + m15Rsi.toFixed(1);
     } else if (h1Trend === 'TĂNG' && h1Adx >= minAdxStandard) {
         radarTrend = 'BUY_ONLY';
         radarNote = '[' + sessionName + '] Sóng H1 TĂNG (ADX ' + h1Adx.toFixed(1) + ') • Đỉnh H4 chốt xa: ' + h4SwingHigh.toFixed(digits);
