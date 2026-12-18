@@ -284,18 +284,25 @@ function analyzeMarket(data) {
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingHigh.toFixed(digits)) : Number((entry + slDist * 2.5).toFixed(digits));
                 sniperReason = '[' + sessionName + '] Chuẩn Pullback BUY tại EMA20 M5!';
                 score = Math.min(98, score + 5);
-            } else {
+         } else {
                 entry = Number(Math.min(ask, m5Ema20).toFixed(digits));
                 const slDist = m5Atr * 2.0;
                 sl = Number((entry - slDist).toFixed(digits));
                 tp1 = Number((entry + slDist * 1.5).toFixed(digits));
                 const h4Dist = h4SwingHigh - entry;
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingHigh.toFixed(digits)) : Number((entry + slDist * 2.5).toFixed(digits));
-                sniperReason = !isM5Trending
-                    ? '[' + sessionName + '] M5 đi ngang • Chờ tách sóng quanh ' + entry
-                    : '[' + sessionName + '] Chờ hồi về vùng BUY Limit ' + entry + ' (EMA20 M5)';
+
+                if (all3Bullish) {
+                    sniperSignal = 'BUY_LIMIT';
+                    sniperReason = '[' + sessionName + '] 🎯 THUẬN 3 KHUNG TĂNG • Đặt sẵn BUY LIMIT quanh EMA20 M5 (' + entry + ')';
+                } else {
+                    sniperSignal = 'WAIT';
+                    sniperReason = !isM5Trending
+                        ? '[' + sessionName + '] M5 đi ngang • Chờ tách sóng quanh ' + entry
+                        : '[' + sessionName + '] Chờ M5 đồng thuận TĂNG & hồi về EMA20 (' + entry + ')';
+                }
             }
-        }
+
     } else if (radarTrend === 'SELL_ONLY') {
         if (m5Status === 'GIẢM') score += 5;
         if (m15Rsi < 28) {
@@ -320,18 +327,25 @@ function analyzeMarket(data) {
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingLow.toFixed(digits)) : Number((entry - slDist * 2.5).toFixed(digits));
                 sniperReason = '[' + sessionName + '] Chuẩn Pullback SELL tại EMA20 M5!';
                 score = Math.min(98, score + 5);
-            } else {
+         } else {
                 entry = Number(Math.max(bid, m5Ema20).toFixed(digits));
                 const slDist = m5Atr * 2.0;
                 sl = Number((entry + slDist).toFixed(digits));
                 tp1 = Number((entry - slDist * 1.5).toFixed(digits));
                 const h4Dist = entry - h4SwingLow;
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingLow.toFixed(digits)) : Number((entry - slDist * 2.5).toFixed(digits));
-                sniperReason = !isM5Trending
-                    ? '[' + sessionName + '] M5 đi ngang • Chờ tách sóng quanh ' + entry
-                    : '[' + sessionName + '] Chờ hồi về vùng SELL Limit ' + entry + ' (EMA20 M5)';
+
+                if (all3Bearish) {
+                    sniperSignal = 'SELL_LIMIT';
+                    sniperReason = '[' + sessionName + '] 🎯 THUẬN 3 KHUNG GIẢM • Đặt sẵn SELL LIMIT quanh EMA20 M5 (' + entry + ')';
+                } else {
+                    sniperSignal = 'WAIT';
+                    sniperReason = !isM5Trending
+                        ? '[' + sessionName + '] M5 đi ngang • Chờ tách sóng quanh ' + entry
+                        : '[' + sessionName + '] Chờ M5 đồng thuận GIẢM & hồi về EMA20 (' + entry + ')';
+                }
             }
-        }
+
     } else {
         sniperSignal = 'LOCKED';
         sniperReason = '[' + sessionName + '] H1 & M15 chưa đồng thuận xu hướng rõ ràng • Đứng ngoài.';
