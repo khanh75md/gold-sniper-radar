@@ -132,7 +132,7 @@
         </div>
     </div>
 
-    <script>
+        <script>
         function copyVal(id, btn) {
             const val = document.getElementById(id).innerText;
             if (!val || val === '--') return;
@@ -173,3 +173,56 @@
                     rBadge.className = 'status-box st-buy';
                 } else if (rTrend === 'SELL_ONLY') {
                     rBadge.innerText = '🔻 ƯU TIÊN CANH SELL';
+                    rBadge.className = 'status-box st-sell';
+                } else {
+                    rBadge.innerText = '⏸️ ĐỨNG NGOÀI / SIDEWAY';
+                    rBadge.className = 'status-box st-wait';
+                }
+                document.getElementById('radarNote').innerText = data.radarAstro?.note || '';
+
+                const h4Short = (data.radarAstro?.h4Trend || '').split(' ')[0];
+                setTrendStyle(document.getElementById('tfH4'), h4Short);
+                setTrendStyle(document.getElementById('tfH1'), data.radarAstro?.h1Trend);
+                setTrendStyle(document.getElementById('tfM15'), data.radarAstro?.m15Trend);
+                setTrendStyle(document.getElementById('tfM5'), data.aiSniper?.m5Status);
+
+                document.getElementById('adxVal').innerText = data.radarAstro?.adx ?? '--';
+                document.getElementById('rsiVal').innerText = data.radarAstro?.rsi ?? '--';
+                document.getElementById('atrVal').innerText = data.aiSniper?.atr ?? '--';
+
+                // AI Sniper
+                const sig = data.aiSniper?.signal || 'WAIT';
+                const sBadge = document.getElementById('sniperBadge');
+                if (sig === 'BUY') {
+                    sBadge.innerText = '🚀 BÓP CÒ: BUY NGAY';
+                    sBadge.className = 'status-box st-buy';
+                } else if (sig === 'SELL') {
+                    sBadge.innerText = '🔻 BÓP CÒ: SELL NGAY';
+                    sBadge.className = 'status-box st-sell';
+                } else if (sig === 'BUY_LIMIT') {
+                    sBadge.innerText = '🎯 ĐẶT SẴN: BUY LIMIT';
+                    sBadge.className = 'status-box st-limit';
+                } else if (sig === 'SELL_LIMIT') {
+                    sBadge.innerText = '🎯 ĐẶT SẴN: SELL LIMIT';
+                    sBadge.className = 'status-box st-limit';
+                } else if (sig === 'BLOCKED') {
+                    sBadge.innerText = '⛔ TẠM KHÓA (SPREAD / PHIÊN)';
+                    sBadge.className = 'status-box st-wait';
+                } else {
+                    sBadge.innerText = '⏳ ĐANG RÌNH ĐIỂM VÀO';
+                    sBadge.className = 'status-box st-wait';
+                }
+
+                document.getElementById('sniperReason').innerText = data.aiSniper?.reason || '';
+                document.getElementById('entryVal').innerText = data.aiSniper?.entry || '--';
+                document.getElementById('slVal').innerText = data.aiSniper?.sl || '--';
+                document.getElementById('tp1Val').innerText = data.aiSniper?.tp1 || '--';
+                document.getElementById('tp2Val').innerText = data.aiSniper?.tp2 || '--';
+            } catch (e) {}
+        }
+
+        fetchStatus();
+        setInterval(fetchStatus, 3000);
+    </script>
+</body>
+</html>
