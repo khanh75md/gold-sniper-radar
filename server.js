@@ -377,32 +377,27 @@ app.post('/api/mt5-data', async (req, res) => {
                 }
             } catch (e) {}
 
-                       const nowMs = Date.now();
+            const nowMs = Date.now();
             const COOLDOWN_MS = 15 * 60 * 1000; // 15 phút (1 cây nến M15)
             const currentCandleSlot = Math.floor(nowMs / COOLDOWN_MS);
 
             const sig = analyzed.aiSniper ? analyzed.aiSniper.signal : 'WAIT';
             const currentEntry = Number(analyzed.aiSniper?.entry) || 0;
             const currentAtr = Number(analyzed.aiSniper?.atr) || 1;
-            const isBreakoutSignal = String(analyzed.aiSniper?.reason || '').includes('BREAKOUT');
 
             // 1. Đảo chiều (BUY <-> SELL) -> Báo ngay lập tức
             const isOppositeSignal = (sig === 'BUY' && prevSignal === 'SELL') || (sig === 'SELL' && prevSignal === 'BUY');
-            // 2. Nến bứt phá khỏi hộp tích lũy (BREAKOUT) -> Nổ tin ngay lập tức trong nến hiện tại (không đợi 45p)
-            const isInstantBreakout = isBreakoutSignal && (Math.abs(currentEntry - prevEntry) >= (currentAtr * 0.5));
-            // 3. Sang nến M15 mới + giá thoát vùng cũ tối thiểu 0.8 ATR
+            // 2. Sang cây nến M15 mới VÀ giá thoát khỏi vùng entry cũ tối thiểu 0.8 ATR
             const priceMovedEnough = Math.abs(currentEntry - prevEntry) >= (currentAtr * 0.8);
-            // 4. Nếu giá vẫn quanh vùng cũ -> Đợi đủ 3 nến M15 (45 phút) mới nhắc lại
+            // 3. Nếu giá vẫn quanh vùng cũ -> Đợi đủ 3 nến M15 (45 phút) mới nhắc lại
             const passed3Candles = (currentCandleSlot - lastCandleSlot) >= 3;
 
             const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (
                 lastDiscordTime === 0 || 
                 isOppositeSignal || 
-                isInstantBreakout ||
                 (currentCandleSlot > lastCandleSlot && priceMovedEnough) || 
                 passed3Candles
             );
-
 
             if (shouldSendDiscord) {
                 analyzed.lastDiscordTime = nowMs;
@@ -459,7 +454,6 @@ app.post('/api/mt5-data', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
-
 
 
 app.get('/api/test-discord', async (req, res) => {
