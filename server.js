@@ -431,16 +431,16 @@ app.post('/api/mt5-data', async (req, res) => {
             const currentEntry = Number(analyzed.aiSniper?.entry) || 0;
             const currentAtr = Number(analyzed.aiSniper?.atr) || 1;
 
-            // 1. Đảo chiều (BUY <-> SELL) -> Báo ngay lập tức
-            const isOppositeSignal = (sig === 'BUY' && prevSignal === 'SELL') || (sig === 'SELL' && prevSignal === 'BUY');
-            // 2. Sang cây nến M15 mới VÀ giá thoát khỏi vùng entry cũ tối thiểu 0.8 ATR
+         const isActionableSignal = (sig === 'BUY' || sig === 'SELL' || sig === 'BUY_LIMIT' || sig === 'SELL_LIMIT');
+            const isOppositeSignal = (sig.includes('BUY') && prevSignal.includes('SELL')) || (sig.includes('SELL') && prevSignal.includes('BUY'));
+            const isTriggeredFromLimit = (sig === 'BUY' && prevSignal === 'BUY_LIMIT') || (sig === 'SELL' && prevSignal === 'SELL_LIMIT');
             const priceMovedEnough = Math.abs(currentEntry - prevEntry) >= (currentAtr * 0.8);
-            // 3. Nếu giá vẫn quanh vùng cũ -> Đợi đủ 3 nến M15 (45 phút) mới nhắc lại
             const passed3Candles = (currentCandleSlot - lastCandleSlot) >= 3;
 
-            const shouldSendDiscord = (sig === 'BUY' || sig === 'SELL') && (
+            const shouldSendDiscord = isActionableSignal && (
                 lastDiscordTime === 0 || 
                 isOppositeSignal || 
+                isTriggeredFromLimit ||
                 (currentCandleSlot > lastCandleSlot && priceMovedEnough) || 
                 passed3Candles
             );
@@ -451,7 +451,7 @@ app.post('/api/mt5-data', async (req, res) => {
             } else {
                 analyzed.lastDiscordTime = lastDiscordTime;
                 analyzed.lastCandleSlot = lastCandleSlot;
-                discordStatus = (sig !== 'BUY' && sig !== 'SELL') 
+                discordStatus = !isActionableSignal 
                     ? `WAITING_${sig}` 
                     : `ANTI_DUPLICATE_ZONE`;
             }
@@ -466,13 +466,19 @@ app.post('/api/mt5-data', async (req, res) => {
                 if (!webhookUrl || !webhookUrl.includes('/api/webhooks/')) {
                     discordStatus = 'ERROR_INVALID_WEBHOOK_URL';
                 } else {
-                    const isBuy = sig === 'BUY';
+                    const isBuy = sig.includes('BUY');
+                    const isLimit = sig.includes('LIMIT');
+                    const titlePrefix = isLimit 
+                        ? (isBuy ? '⏳ GỢI Ý ĐẶT BUY LIMIT (' : '⏳ GỢI Ý ĐẶT SELL LIMIT (')
+                        : (isBuy ? '🚀 BÓP CÒ BUY NGAY (' : '🔻 BÓP CÒ SELL NGAY (');
+                    const embedColor = isLimit ? 16753920 : (isBuy ? 1096065 : 15679556);
+
                     const discordPayload = {
                         username: 'RadarAstro x AI Sniper V4.0',
                         embeds: [{
-                            title: (isBuy ? '🚀 TÍN HIỆU BUY VÀNG (' : '🔻 TÍN HIỆU SELL VÀNG (') + (analyzed.symbol || 'GOLD.i#') + ')',
+                            title: titlePrefix + (analyzed.symbol || 'GOLD.i#') + ')',
                             description: String(analyzed.aiSniper?.reason || 'Tín hiệu xác nhận'),
-                            color: isBuy ? 1096065 : 15679556,
+                            color: embedColor,
                             fields: [
                                 { name: '📍 ENTRY', value: '**' + (analyzed.aiSniper?.entry ?? 'N/A') + '**', inline: true },
                                 { name: '🛑 STOP LOSS', value: '**' + (analyzed.aiSniper?.sl ?? 'N/A') + '**', inline: true },
@@ -500,6 +506,7 @@ app.post('/api/mt5-data', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+
 
 
 app.get('/api/test-discord', async (req, res) => {
