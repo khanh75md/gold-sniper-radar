@@ -194,9 +194,33 @@ function analyzeMarket(data) {
     const all3Bullish = (h1Trend === 'TĂNG' && m15Trend === 'TĂNG' && m5Status === 'TĂNG');
     const all3Bearish = (h1Trend === 'GIẢM' && m15Trend === 'GIẢM' && m5Status === 'GIẢM');
 
-    // --- TẦNG 1: RADARASTRO (KỶ LUẬT THUẬN XU HƯỚNG H1, KHÔNG ĐÁNH NGƯỢC SÓNG) ---
+        // --- TẦNG 1: RADARASTRO (THUẬN SÓNG H1 + ĐÓN ĐẢO CHIỀU MẠNH M15) ---
     let radarTrend = 'NO_TRADE';
+    let isEarlyReversal = false;
     let radarNote = '[' + sessionName + '] H1 chưa rõ xu hướng hoặc ADX yếu (' + h1Adx.toFixed(1) + '/' + minAdxAligned + ').';
+
+    // Đo biên độ cây nến M15 vừa đóng cửa để nhận diện cú bứt phá đảo chiều thật (tránh nhiễu đi ngang)
+    const m15Closed = m15[m15.length - 2];
+    const m15Body = Math.abs(m15Closed.close - m15Closed.open);
+    const recentM15Box = m15.slice(-8, -2); // 6 nến M15 (1.5 giờ) trước đó
+    const m15BoxHigh = Math.max(...recentM15Box.map(c => c.high));
+    const m15BoxLow = Math.min(...recentM15Box.map(c => c.low));
+
+    // Đảo chiều tăng mạnh M15: Nến M15 đóng cửa trên cả EMA20 & EMA50, phá đỉnh 6 nến trước, thân nến dài > 1.2 ATR và RSI > 55
+    const strongEarlyBull = (h1Trend !== 'TĂNG')
+        && (m15Closed.close > m15Ema20)
+        && (m15Closed.close > m15Ema50)
+        && (m15Closed.close > m15BoxHigh)
+        && (m15Body >= m15Atr * 1.2)
+        && (m15Rsi >= 55);
+
+    // Đảo chiều giảm mạnh M15: Nến M15 đóng cửa dưới cả EMA20 & EMA50, thủng đáy 6 nến trước, thân nến dài > 1.2 ATR và RSI < 45
+    const strongEarlyBear = (h1Trend !== 'GIẢM')
+        && (m15Closed.close < m15Ema20)
+        && (m15Closed.close < m15Ema50)
+        && (m15Closed.close < m15BoxLow)
+        && (m15Body >= m15Atr * 1.2)
+        && (m15Rsi <= 45);
 
     if (all3Bullish && h1Adx >= minAdxAligned && m15Adx >= minAdxAligned) {
         radarTrend = 'BUY_ONLY';
@@ -204,6 +228,14 @@ function analyzeMarket(data) {
     } else if (all3Bearish && h1Adx >= minAdxAligned && m15Adx >= minAdxAligned) {
         radarTrend = 'SELL_ONLY';
         radarNote = '[' + sessionName + '] Thuận 3 khung H1+M15+M5 GIẢM (ADX H1: ' + h1Adx.toFixed(1) + ') • Đáy H4: ' + h4SwingLow.toFixed(digits);
+    } else if (strongEarlyBull) {
+        radarTrend = 'BUY_ONLY';
+        isEarlyReversal = true;
+        radarNote = '[' + sessionName + '] ⚡ BỨT PHÁ ĐẢO CHIỀU TĂNG M15 (Vượt ' + m15BoxHigh.toFixed(digits) + ' • RSI ' + m15Rsi.toFixed(1) + ')';
+    } else if (strongEarlyBear) {
+        radarTrend = 'SELL_ONLY';
+        isEarlyReversal = true;
+        radarNote = '[' + sessionName + '] ⚡ BỨT PHÁ ĐẢO CHIỀU GIẢM M15 (Thủng ' + m15BoxLow.toFixed(digits) + ' • RSI ' + m15Rsi.toFixed(1) + ')';
     } else if (h1Trend === 'TĂNG' && m15Trend !== 'GIẢM' && h1Adx >= minAdxStandard) {
         radarTrend = 'BUY_ONLY';
         radarNote = '[' + sessionName + '] Bám sóng chính H1 TĂNG (ADX ' + h1Adx.toFixed(1) + ') • Đỉnh H4: ' + h4SwingHigh.toFixed(digits);
