@@ -122,30 +122,30 @@ function analyzeMarket(data) {
     const vnHour = Number(now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit' }));
     const isRollover = (vnHour >= 4 && vnHour < 7);
 
-    // Xác định phiên giao dịch (Giờ VN) & Thông số ADX + EMA20 tương ứng
+    // Ngưỡng ADX chặt chẽ theo phiên (chỉ đánh khi sóng thực sự rõ nét)
     let sessionName = 'PHIÊN Á';
-    let minAdxAligned = 12;   // Ngưỡng ADX khi đồng thuận H1 + M15 + M5
-    let minAdxStandard = 16;  // Ngưỡng ADX khi chỉ có H1 hoặc M15
-    let emaZoneMult = 0.25;   // Vùng hút EMA20 hẹp (0.25 ATR) vì phiên Á biên độ nhỏ
-    let maxOverExt = 0.80;    // Chặn Momentum nếu giá đã chạy xa EMA20 quá 0.8 ATR
+    let minAdxAligned = 16;   // Thuận cả H1 + M15 + M5
+    let minAdxStandard = 20;  // Chỉ thuận H1
+    let emaZoneMult = 0.25;   // Vùng hồi quanh EMA20 M5
+    let maxOverExt = 0.70;    // Cấm vào lệnh nếu giá cách EMA20 quá 0.7 ATR
 
     if (vnHour >= 14 && vnHour < 19) {
         sessionName = 'PHIÊN ÂU';
-        minAdxAligned = 14;
-        minAdxStandard = 17;
-        emaZoneMult = 0.35;   // Phiên Âu cho phép râu nến quét nhẹ quanh EMA20 (0.35 ATR)
-        maxOverExt = 1.10;    // Chặn Momentum nếu giá đã chạy xa EMA20 quá 1.1 ATR
+        minAdxAligned = 18;
+        minAdxStandard = 22;
+        emaZoneMult = 0.30;
+        maxOverExt = 0.85;
     } else if (vnHour >= 19 || vnHour < 4) {
         sessionName = 'PHIÊN MỸ';
-        minAdxAligned = 16;
-        minAdxStandard = 19;
-        emaZoneMult = 0.50;   // Phiên Mỹ râu nến dài, nới vùng hồi EMA20 lên 0.50 ATR
-        maxOverExt = 1.40;    // Phiên Mỹ sóng mạnh nhưng quá 1.4 ATR sẽ cấm đuổi lệnh
+        minAdxAligned = 20;
+        minAdxStandard = 24;
+        emaZoneMult = 0.35;
+        maxOverExt = 1.00;
     } else if (isRollover) {
         sessionName = 'GIAO PHIÊN';
     }
 
-    // 1. Khung H4: Chỉ lấy đỉnh/đáy 30 nến gần nhất để làm điểm chốt TP2 xa
+    // 1. Khung H4: Lấy đỉnh/đáy 30 nến gần nhất làm mục tiêu TP2
     const h4Closes = h4.map(c => c.close);
     const h4Ema20 = calculateEMA(h4Closes, 20).pop();
     const h4Ema50 = calculateEMA(h4Closes, 50).pop();
@@ -155,7 +155,7 @@ function analyzeMarket(data) {
     const h4SwingHigh = Math.max(...recentH4.map(c => c.high));
     const h4SwingLow = Math.min(...recentH4.map(c => c.low));
 
-    // 2. Phân tích 3 khung giao dịch chính: H1, M15, M5
+    // 2. Phân tích H1, M15, M5
     const h1Closes = h1.map(c => c.close);
     const h1Ema20 = calculateEMA(h1Closes, 20).pop();
     const h1Ema50 = calculateEMA(h1Closes, 50).pop();
@@ -164,8 +164,8 @@ function analyzeMarket(data) {
     const h1Rsi = calculateRSI(h1Closes, 14);
 
     let h1Trend = 'ĐI NGANG';
-    if (h1Last > h1Ema50 && h1Ema20 > h1Ema50) h1Trend = 'TĂNG';
-    else if (h1Last < h1Ema50 && h1Ema20 < h1Ema50) h1Trend = 'GIẢM';
+    if (h1Last > h1Ema20 && h1Ema20 > h1Ema50) h1Trend = 'TĂNG';
+    else if (h1Last < h1Ema20 && h1Ema20 < h1Ema50) h1Trend = 'GIẢM';
 
     const m15Closes = m15.map(c => c.close);
     const m15Ema20 = calculateEMA(m15Closes, 20).pop();
@@ -191,141 +191,122 @@ function analyzeMarket(data) {
     if (c5Closed.close > m5Ema20 && m5Ema20 > m5Ema50) m5Status = 'TĂNG';
     else if (c5Closed.close < m5Ema20 && m5Ema20 < m5Ema50) m5Status = 'GIẢM';
 
-    // Kiểm tra sự đồng thuận của 3 khung giao dịch: H1 + M15 + M5 (Không tính H4)
     const all3Bullish = (h1Trend === 'TĂNG' && m15Trend === 'TĂNG' && m5Status === 'TĂNG');
     const all3Bearish = (h1Trend === 'GIẢM' && m15Trend === 'GIẢM' && m5Status === 'GIẢM');
 
-       // --- TẦNG 1: RADARASTRO (CÓ ĐÓN ĐẢO CHIỀU SỚM) ---
+    // --- TẦNG 1: RADARASTRO (KỶ LUẬT THUẬN XU HƯỚNG H1, KHÔNG ĐÁNH NGƯỢC SÓNG) ---
     let radarTrend = 'NO_TRADE';
-    let isEarlyReversal = false;
-    let radarNote = '[' + sessionName + '] Chờ ADX đạt ngưỡng (' + minAdxAligned + ' nếu thuận H1+M15+M5 / ' + minAdxStandard + ' lẻ khung).';
+    let radarNote = '[' + sessionName + '] H1 chưa rõ xu hướng hoặc ADX yếu (' + h1Adx.toFixed(1) + '/' + minAdxAligned + ').';
 
-    const recentM15 = m15.slice(-13, -1);
-    const m15SwingHigh = Math.max(...recentM15.map(c => c.high));
-    const m15SwingLow = Math.min(...recentM15.map(c => c.low));
-
-    const earlyBullish = (h1Trend !== 'TĂNG') && (m15Last > m15Ema50) && (m15Last > m15SwingHigh) && (m15Rsi >= 55) && (m15Adx >= minAdxAligned);
-    const earlyBearish = (h1Trend !== 'GIẢM') && (m15Last < m15Ema50) && (m15Last < m15SwingLow) && (m15Rsi <= 45) && (m15Adx >= minAdxAligned);
-
-    if (all3Bullish && h1Adx >= minAdxAligned) {
+    if (all3Bullish && h1Adx >= minAdxAligned && m15Adx >= minAdxAligned) {
         radarTrend = 'BUY_ONLY';
-        radarNote = '[' + sessionName + '] Thuận 3 khung H1+M15+M5 TĂNG (ADX ' + h1Adx.toFixed(1) + ') • Đỉnh H4 chốt xa: ' + h4SwingHigh.toFixed(digits);
-    } else if (all3Bearish && h1Adx >= minAdxAligned) {
+        radarNote = '[' + sessionName + '] Thuận 3 khung H1+M15+M5 TĂNG (ADX H1: ' + h1Adx.toFixed(1) + ') • Đỉnh H4: ' + h4SwingHigh.toFixed(digits);
+    } else if (all3Bearish && h1Adx >= minAdxAligned && m15Adx >= minAdxAligned) {
         radarTrend = 'SELL_ONLY';
-        radarNote = '[' + sessionName + '] Thuận 3 khung H1+M15+M5 GIẢM (ADX ' + h1Adx.toFixed(1) + ') • Đáy H4 chốt xa: ' + h4SwingLow.toFixed(digits);
-    } else if (earlyBullish) {
+        radarNote = '[' + sessionName + '] Thuận 3 khung H1+M15+M5 GIẢM (ADX H1: ' + h1Adx.toFixed(1) + ') • Đáy H4: ' + h4SwingLow.toFixed(digits);
+    } else if (h1Trend === 'TĂNG' && m15Trend !== 'GIẢM' && h1Adx >= minAdxStandard) {
         radarTrend = 'BUY_ONLY';
-        isEarlyReversal = true;
-        radarNote = '[' + sessionName + '] ⚡ ĐẢO CHIỀU SỚM TĂNG: M15 phá đỉnh 3h (' + m15SwingHigh.toFixed(digits) + ') • RSI M15: ' + m15Rsi.toFixed(1);
-    } else if (earlyBearish) {
+        radarNote = '[' + sessionName + '] Bám sóng chính H1 TĂNG (ADX ' + h1Adx.toFixed(1) + ') • Đỉnh H4: ' + h4SwingHigh.toFixed(digits);
+    } else if (h1Trend === 'GIẢM' && m15Trend !== 'TĂNG' && h1Adx >= minAdxStandard) {
         radarTrend = 'SELL_ONLY';
-        isEarlyReversal = true;
-        radarNote = '[' + sessionName + '] ⚡ ĐẢO CHIỀU SỚM GIẢM: M15 phá đáy 3h (' + m15SwingLow.toFixed(digits) + ') • RSI M15: ' + m15Rsi.toFixed(1);
-    } else if (h1Trend === 'TĂNG' && h1Adx >= minAdxStandard) {
-        radarTrend = 'BUY_ONLY';
-        radarNote = '[' + sessionName + '] Sóng H1 TĂNG (ADX ' + h1Adx.toFixed(1) + ') • Đỉnh H4 chốt xa: ' + h4SwingHigh.toFixed(digits);
-    } else if (h1Trend === 'GIẢM' && h1Adx >= minAdxStandard) {
-        radarTrend = 'SELL_ONLY';
-        radarNote = '[' + sessionName + '] Sóng H1 GIẢM (ADX ' + h1Adx.toFixed(1) + ') • Đáy H4 chốt xa: ' + h4SwingLow.toFixed(digits);
-    } else if (m15Trend === 'TĂNG' && m15Adx >= minAdxStandard + 1) {
-        radarTrend = 'BUY_ONLY';
-        radarNote = '[' + sessionName + '] Sóng M15 TĂNG mạnh (ADX ' + m15Adx.toFixed(1) + ') • Đỉnh H4 chốt xa: ' + h4SwingHigh.toFixed(digits);
-    } else if (m15Trend === 'GIẢM' && m15Adx >= minAdxStandard + 1) {
-        radarTrend = 'SELL_ONLY';
-        radarNote = '[' + sessionName + '] Sóng M15 GIẢM mạnh (ADX ' + m15Adx.toFixed(1) + ') • Đáy H4 chốt xa: ' + h4SwingLow.toFixed(digits);
+        radarNote = '[' + sessionName + '] Bám sóng chính H1 GIẢM (ADX ' + h1Adx.toFixed(1) + ') • Đáy H4: ' + h4SwingLow.toFixed(digits);
     }
 
     let score = 20;
     if (radarTrend !== 'NO_TRADE') score += 30;
     if (all3Bullish || all3Bearish) score += 25;
-    if (h1Adx >= minAdxStandard || m15Adx >= minAdxStandard) score += 10;
+    if (h1Adx >= minAdxStandard) score += 10;
     if (!isRollover && spreadPoints <= 40) score += 10;
 
     let sniperSignal = 'WAIT';
-    let sniperReason = 'Đang rình điểm bóp cò trên khung M5...';
+    let sniperReason = 'Đang rình điểm hồi về EMA20 M5...';
     let entry = 0, sl = 0, tp1 = 0, tp2 = 0;
 
-        // Bộ lọc chống đi ngang (Sideway) & Phát hiện Bứt phá hộp tích lũy (Breakout)
-    const isM5Trending = Math.abs(m5Ema20 - m5Ema50) >= (m5Atr * 0.25);
-    const recentM5Box = hasM5 ? m5.slice(-13, -1) : m15.slice(-7, -1);
-    const boxHigh = Math.max(...recentM5Box.map(c => c.high));
-    const boxLow = Math.min(...recentM5Box.map(c => c.low));
-    const breakoutBuffer = m5Atr * 0.15;
-
-    let isBreakout = false;
+    // Khóa nhiễu đi ngang: EMA20 và EMA50 M5 phải tách nhau tối thiểu 0.35 ATR
+    const isM5Trending = Math.abs(m5Ema20 - m5Ema50) >= (m5Atr * 0.35);
 
     if (isRollover || spreadPoints > 50) {
         sniperSignal = 'BLOCKED';
         sniperReason = 'Spread XM đang giãn (' + spreadPoints + ' pts) hoặc giờ giao phiên. Tạm ngưng.';
     } else if (radarTrend === 'BUY_ONLY') {
         if (m5Status === 'TĂNG') score += 5;
-        if (m15Rsi > 78) {
+        if (m15Rsi > 72) {
             sniperSignal = 'WAIT';
-            sniperReason = '[' + sessionName + '] RSI M15 quá mua (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
+            sniperReason = '[' + sessionName + '] RSI M15 cao (' + m15Rsi.toFixed(1) + '). Không mua đuổi, chờ hồi.';
         } else {
-            const breakoutBuy = (ask > boxHigh + breakoutBuffer) && (ask - m5Ema20 <= m5Atr * (maxOverExt + 0.3));
-            const pullbackBuy = isM5Trending && c5Closed.low <= m5Ema20 + (m5Atr * emaZoneMult) && c5Closed.close > m5Ema20 && c5Closed.close > m5Ema50 && c5Closed.close > c5Closed.open;
-            const notOverExtendedBuy = (ask - m5Ema20) <= (m5Atr * maxOverExt);
-            const momentumBuy = isM5Trending && c5Closed.close > m5Ema20 && c5Closed.close > c5Closed.open && c5Closed.close > c5Prev.high && m5Status === 'TĂNG' && notOverExtendedBuy;
+            // Chỉ bắt nhịp Pullback chạm vùng EMA20 M5 và bật tăng xác nhận (bỏ đuổi giá Breakout)
+            const pullbackBuy = isM5Trending
+                && c5Closed.low <= m5Ema20 + (m5Atr * emaZoneMult)
+                && c5Closed.close > m5Ema20
+                && c5Closed.close > m5Ema50
+                && c5Closed.close > c5Closed.open
+                && (ask - m5Ema20) <= (m5Atr * maxOverExt);
 
-            if (breakoutBuy || pullbackBuy || momentumBuy) {
+            if (pullbackBuy) {
                 sniperSignal = 'BUY';
-                isBreakout = breakoutBuy;
                 entry = ask;
-                const slDist = Math.max(m5Atr * 1.8, (ask - c5Closed.low) + m5Atr * 0.3);
+                const slDist = Math.max(m5Atr * 2.0, (ask - c5Closed.low) + m5Atr * 0.4);
                 sl = Number((entry - slDist).toFixed(digits));
-                tp1 = Number((entry + slDist * (isEarlyReversal ? 1.2 : 1.5)).toFixed(digits));
+                tp1 = Number((entry + slDist * 1.5).toFixed(digits));
                 const h4Dist = h4SwingHigh - entry;
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingHigh.toFixed(digits)) : Number((entry + slDist * 2.5).toFixed(digits));
-                sniperReason = '[' + sessionName + '] ' + (breakoutBuy ? '⚡ BREAKOUT vượt đỉnh hộp tích lũy (' + boxHigh.toFixed(digits) + ')!' : (pullbackBuy ? 'M5 hồi bật tăng vùng EMA20!' : 'M5 bứt phá xu hướng Tăng!'));
+                sniperReason = '[' + sessionName + '] Chuẩn Pullback BUY tại EMA20 M5!';
                 score = Math.min(98, score + 5);
             } else {
                 entry = Number(Math.min(ask, m5Ema20).toFixed(digits));
-                const slDist = m5Atr * 1.8;
+                const slDist = m5Atr * 2.0;
                 sl = Number((entry - slDist).toFixed(digits));
-                tp1 = Number((entry + slDist * (isEarlyReversal ? 1.2 : 1.5)).toFixed(digits));
+                tp1 = Number((entry + slDist * 1.5).toFixed(digits));
                 const h4Dist = h4SwingHigh - entry;
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingHigh.toFixed(digits)) : Number((entry + slDist * 2.5).toFixed(digits));
-                sniperReason = !isM5Trending ? '[' + sessionName + '] M5 đi ngang • Chờ bứt phá trên ' + boxHigh.toFixed(digits) : '[' + sessionName + '] Rình BUY Limit quanh ' + entry + ' (EMA20 M5)';
+                sniperReason = !isM5Trending
+                    ? '[' + sessionName + '] M5 đi ngang • Chờ tách sóng quanh ' + entry
+                    : '[' + sessionName + '] Chờ hồi về vùng BUY Limit ' + entry + ' (EMA20 M5)';
             }
         }
     } else if (radarTrend === 'SELL_ONLY') {
         if (m5Status === 'GIẢM') score += 5;
-        if (m15Rsi < 22) {
+        if (m15Rsi < 28) {
             sniperSignal = 'WAIT';
-            sniperReason = '[' + sessionName + '] RSI M15 quá bán (' + m15Rsi.toFixed(1) + '). Chờ nhịp hồi nhẹ.';
+            sniperReason = '[' + sessionName + '] RSI M15 thấp (' + m15Rsi.toFixed(1) + '). Không bán đuổi, chờ hồi.';
         } else {
-            const breakoutSell = (bid < boxLow - breakoutBuffer) && (m5Ema20 - bid <= m5Atr * (maxOverExt + 0.3));
-            const pullbackSell = isM5Trending && c5Closed.high >= m5Ema20 - (m5Atr * emaZoneMult) && c5Closed.close < m5Ema20 && c5Closed.close < m5Ema50 && c5Closed.close < c5Closed.open;
-            const notOverExtendedSell = (m5Ema20 - bid) <= (m5Atr * maxOverExt);
-            const momentumSell = isM5Trending && c5Closed.close < m5Ema20 && c5Closed.close < c5Closed.open && c5Closed.close < c5Prev.low && m5Status === 'GIẢM' && notOverExtendedSell;
+            // Chỉ bắt nhịp Pullback chạm vùng EMA20 M5 và đảo chiều giảm xác nhận (bỏ đuổi giá Breakout)
+            const pullbackSell = isM5Trending
+                && c5Closed.high >= m5Ema20 - (m5Atr * emaZoneMult)
+                && c5Closed.close < m5Ema20
+                && c5Closed.close < m5Ema50
+                && c5Closed.close < c5Closed.open
+                && (m5Ema20 - bid) <= (m5Atr * maxOverExt);
 
-            if (breakoutSell || pullbackSell || momentumSell) {
+            if (pullbackSell) {
                 sniperSignal = 'SELL';
-                isBreakout = breakoutSell;
                 entry = bid;
-                const slDist = Math.max(m5Atr * 1.8, (c5Closed.high - bid) + m5Atr * 0.3);
+                const slDist = Math.max(m5Atr * 2.0, (c5Closed.high - bid) + m5Atr * 0.4);
                 sl = Number((entry + slDist).toFixed(digits));
-                tp1 = Number((entry - slDist * (isEarlyReversal ? 1.2 : 1.5)).toFixed(digits));
+                tp1 = Number((entry - slDist * 1.5).toFixed(digits));
                 const h4Dist = entry - h4SwingLow;
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingLow.toFixed(digits)) : Number((entry - slDist * 2.5).toFixed(digits));
-                sniperReason = '[' + sessionName + '] ' + (breakoutSell ? '⚡ BREAKOUT thủng đáy hộp tích lũy (' + boxLow.toFixed(digits) + ')!' : (pullbackSell ? 'M5 hồi đảo chiều vùng EMA20!' : 'M5 phá đáy tiếp diễn Giảm!'));
+                sniperReason = '[' + sessionName + '] Chuẩn Pullback SELL tại EMA20 M5!';
                 score = Math.min(98, score + 5);
             } else {
                 entry = Number(Math.max(bid, m5Ema20).toFixed(digits));
-                const slDist = m5Atr * 1.8;
+                const slDist = m5Atr * 2.0;
                 sl = Number((entry + slDist).toFixed(digits));
-                tp1 = Number((entry - slDist * (isEarlyReversal ? 1.2 : 1.5)).toFixed(digits));
+                tp1 = Number((entry - slDist * 1.5).toFixed(digits));
                 const h4Dist = entry - h4SwingLow;
                 tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingLow.toFixed(digits)) : Number((entry - slDist * 2.5).toFixed(digits));
-                sniperReason = !isM5Trending ? '[' + sessionName + '] M5 đi ngang • Chờ thủng đáy dưới ' + boxLow.toFixed(digits) : '[' + sessionName + '] Rình SELL Limit quanh ' + entry + ' (EMA20 M5)';
+                sniperReason = !isM5Trending
+                    ? '[' + sessionName + '] M5 đi ngang • Chờ tách sóng quanh ' + entry
+                    : '[' + sessionName + '] Chờ hồi về vùng SELL Limit ' + entry + ' (EMA20 M5)';
             }
         }
     } else {
         sniperSignal = 'LOCKED';
-        sniperReason = '[' + sessionName + '] H1 (ADX ' + h1Adx.toFixed(1) + ') chưa đạt ngưỡng tối thiểu (' + (all3Bullish || all3Bearish ? minAdxAligned : minAdxStandard) + ').';
+        sniperReason = '[' + sessionName + '] H1 & M15 chưa đồng thuận xu hướng rõ ràng • Đứng ngoài.';
     }
 
+    return {
+        status: 'ACTIVE',
 
 
     return {
