@@ -307,10 +307,6 @@ function analyzeMarket(data) {
 
     return {
         status: 'ACTIVE',
-
-
-    return {
-        status: 'ACTIVE',
         lastUpdate: vnTimeStr,
         symbol,
         digits,
