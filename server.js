@@ -221,8 +221,89 @@ function analyzeMarket(data) {
     const emaGapMult = (all3Bullish || all3Bearish) ? 0.15 : 0.35;
     const isM5Trending = Math.abs(m5Ema20 - m5Ema50) >= (m5Atr * emaGapMult);
 
-    if (isRollover || spreadPoints > 50) {
+       if (isRollover || spreadPoints > 50) {
         sniperSignal = 'BLOCKED';
+        sniperReason = 'Spread XM đang giãn (' + spreadPoints + ' pts) hoặc giờ giao phiên. Tạm ngưng.';
+    } else if (radarTrend === 'BUY_ONLY') {
+        if (m5Status === 'TĂNG') score += 5;
+        if (m15Rsi > 72) {
+            sniperSignal = 'WAIT';
+            sniperReason = '[' + sessionName + '] RSI M15 cao (' + m15Rsi.toFixed(1) + '). Không mua đuổi, chờ hồi.';
+        } else {
+            const pullbackBuy = isM5Trending && c5Closed.low <= m5Ema20 + (m5Atr * emaZoneMult) && c5Closed.close > m5Ema20 && c5Closed.close > m5Ema50 && c5Closed.close > c5Closed.open && (ask - m5Ema20) <= (m5Atr * maxOverExt);
+            if (pullbackBuy) {
+                sniperSignal = 'BUY';
+                entry = ask;
+                const slDist = Math.max(m5Atr * 2.0, (ask - c5Closed.low) + m5Atr * 0.4);
+                sl = Number((entry - slDist).toFixed(digits));
+                tp1 = Number((entry + slDist * 1.5).toFixed(digits));
+                const h4Dist = h4SwingHigh - entry;
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingHigh.toFixed(digits)) : Number((entry + slDist * 2.5).toFixed(digits));
+                sniperReason = '[' + sessionName + '] Chuẩn Pullback BUY tại EMA20 M5!';
+                score = Math.min(98, score + 5);
+            } else {
+                entry = Number(Math.min(ask, m5Ema20).toFixed(digits));
+                const slDist = m5Atr * 2.0;
+                sl = Number((entry - slDist).toFixed(digits));
+                tp1 = Number((entry + slDist * 1.5).toFixed(digits));
+                const h4Dist = h4SwingHigh - entry;
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingHigh.toFixed(digits)) : Number((entry + slDist * 2.5).toFixed(digits));
+                if (all3Bullish) {
+                    sniperSignal = 'BUY_LIMIT';
+                    sniperReason = '[' + sessionName + '] 🎯 THUẬN 3 KHUNG TĂNG • Đặt sẵn BUY LIMIT quanh EMA20 M5 (' + entry + ')';
+                } else {
+                    sniperSignal = 'WAIT';
+                    sniperReason = !isM5Trending ? '[' + sessionName + '] M5 đi ngang • Chờ tách sóng quanh ' + entry : '[' + sessionName + '] Chờ M5 đồng thuận TĂNG & hồi về EMA20 (' + entry + ')';
+                }
+            }
+        }
+    } else if (radarTrend === 'SELL_ONLY') {
+        if (m5Status === 'GIẢM') score += 5;
+        if (m15Rsi < 28) {
+            sniperSignal = 'WAIT';
+            sniperReason = '[' + sessionName + '] RSI M15 thấp (' + m15Rsi.toFixed(1) + '). Không bán đuổi, chờ hồi.';
+        } else {
+            const pullbackSell = isM5Trending && c5Closed.high >= m5Ema20 - (m5Atr * emaZoneMult) && c5Closed.close < m5Ema20 && c5Closed.close < m5Ema50 && c5Closed.close < c5Closed.open && (m5Ema20 - bid) <= (m5Atr * maxOverExt);
+            if (pullbackSell) {
+                sniperSignal = 'SELL';
+                entry = bid;
+                const slDist = Math.max(m5Atr * 2.0, (c5Closed.high - bid) + m5Atr * 0.4);
+                sl = Number((entry + slDist).toFixed(digits));
+                tp1 = Number((entry - slDist * 1.5).toFixed(digits));
+                const h4Dist = entry - h4SwingLow;
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingLow.toFixed(digits)) : Number((entry - slDist * 2.5).toFixed(digits));
+                sniperReason = '[' + sessionName + '] Chuẩn Pullback SELL tại EMA20 M5!';
+                score = Math.min(98, score + 5);
+            } else {
+                entry = Number(Math.max(bid, m5Ema20).toFixed(digits));
+                const slDist = m5Atr * 2.0;
+                sl = Number((entry + slDist).toFixed(digits));
+                tp1 = Number((entry - slDist * 1.5).toFixed(digits));
+                const h4Dist = entry - h4SwingLow;
+                tp2 = (h4Dist >= slDist * 2.0 && h4Dist <= slDist * 4.5) ? Number(h4SwingLow.toFixed(digits)) : Number((entry - slDist * 2.5).toFixed(digits));
+                if (all3Bearish) {
+                    sniperSignal = 'SELL_LIMIT';
+                    sniperReason = '[' + sessionName + '] 🎯 THUẬN 3 KHUNG GIẢM • Đặt sẵn SELL LIMIT quanh EMA20 M5 (' + entry + ')';
+                } else {
+                    sniperSignal = 'WAIT';
+                    sniperReason = !isM5Trending ? '[' + sessionName + '] M5 đi ngang • Chờ tách sóng quanh ' + entry : '[' + sessionName + '] Chờ M5 đồng thuận GIẢM & hồi về EMA20 (' + entry + ')';
+                }
+            }
+        }
+    } else {
+        sniperSignal = 'LOCKED';
+        sniperReason = '[' + sessionName + '] H1 & M15 chưa đồng thuận xu hướng rõ ràng • Đứng ngoài.';
+    }
+
+    return {
+        status: 'ACTIVE', lastUpdate: vnTimeStr, symbol, digits, bid, ask, spreadPoints, isRollover,
+        radarAstro: { trend: radarTrend, note: radarNote, h4Trend: h4Trend + ' (Đỉnh:' + h4SwingHigh.toFixed(0) + ' / Đáy:' + h4SwingLow.toFixed(0) + ')', h1Trend, m15Trend, adx: Number(h1Adx.toFixed(1)), rsi: Number(h1Rsi.toFixed(1)) },
+        aiSniper: { signal: sniperSignal, reason: sniperReason, m5Status, entry, sl, tp1, tp2, atr: Number(m5Atr.toFixed(digits)), m15Rsi: Number(m15Rsi.toFixed(1)) },
+        score
+    };
+}
+
+        
 app.post('/api/mt5-data', async (req, res) => {
     try {
         const clientKey = req.headers['x-api-key'];
