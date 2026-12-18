@@ -302,7 +302,7 @@ function analyzeMarket(data) {
                         : '[' + sessionName + '] Chờ M5 đồng thuận TĂNG & hồi về EMA20 (' + entry + ')';
                 }
             }
-
+        }
     } else if (radarTrend === 'SELL_ONLY') {
         if (m5Status === 'GIẢM') score += 5;
         if (m15Rsi < 28) {
@@ -345,7 +345,7 @@ function analyzeMarket(data) {
                         : '[' + sessionName + '] Chờ M5 đồng thuận GIẢM & hồi về EMA20 (' + entry + ')';
                 }
             }
-
+        }
     } else {
         sniperSignal = 'LOCKED';
         sniperReason = '[' + sessionName + '] H1 & M15 chưa đồng thuận xu hướng rõ ràng • Đứng ngoài.';
