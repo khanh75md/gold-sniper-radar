@@ -374,7 +374,7 @@ app.post('/api/mt5-data', async (req, res) => {
                     const embedColor = isLimit ? 16753920 : (isBuy ? 1096065 : 15679556);
 
                     const discordPayload = {
-                        username: 'RadarAstro x AI Sniper V4.0',
+                        username: 'Astro x Sniper V4.0',
                         embeds: [{
                             title: titlePrefix + (analyzed.symbol || 'GOLD.i#') + ')',
                             description: String(analyzed.aiSniper?.reason || 'Tín hiệu xác nhận'),
